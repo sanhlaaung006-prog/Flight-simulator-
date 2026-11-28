@@ -1,6 +1,6 @@
 # model review: audit
 
-`Qwen/Qwen2.5-Coder-1.5B-Instruct` on GitHub Actions 1000000082, CPU, no GPU.
+`Qwen/Qwen2.5-Coder-1.5B-Instruct` on GitHub Actions 1000000087, CPU, no GPU.
 
 Source: `flightModel.js` — 6826 prompt tokens, 640 output cap.
 
