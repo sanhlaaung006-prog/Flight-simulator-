@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-import textwrap
 from pathlib import Path
 
 SYSTEM = (
@@ -132,17 +131,17 @@ def main() -> int:
     print(answer, flush=True)
     print("\n----- end -----", flush=True)
 
-    body = textwrap.dedent(f"""\
-        # model review: {args.task}
-
-        `{args.model}` on {os.environ.get('RUNNER_NAME', 'a CI runner')}, CPU, no GPU.
-
-        Source: `{source_name}` ({n_in} prompt tokens, {args.max_new_tokens} output cap)
-
-        ---
-
-        {answer}
-        """)
+    # Built by concatenation, not textwrap.dedent: dedent cannot strip the template's
+    # margin once the model's unindented answer is interpolated, which left every
+    # header line indented and turned the whole report into a code block.
+    runner = os.environ.get("RUNNER_NAME", "a CI runner")
+    body = (
+        f"# model review: {args.task}\n\n"
+        f"`{args.model}` on {runner}, CPU, no GPU.\n\n"
+        f"Source: `{source_name}` — {n_in} prompt tokens, {args.max_new_tokens} output cap.\n\n"
+        f"---\n\n"
+        f"{answer}\n"
+    )
     report = out / f"{args.task}.md"
     report.write_text(body)
     print(f"wrote {report}", flush=True)
