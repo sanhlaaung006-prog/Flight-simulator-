@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { createWorld } from '../world/world.js';
 import { surfaceHeight, RUNWAY_ELEVATION } from '../world/terrain.js';
 import { createAircraft, animateAircraft } from '../aircraft/aircraftMesh.js';
-import { FlightModel, FlapSettings, WHEEL_HEIGHT } from '../aircraft/flightModel.js';
+import { FlightModel, WHEEL_HEIGHT } from '../aircraft/flightModel.js';
+import { getAircraft, analyse, DEFAULT_AIRCRAFT } from '../aircraft/specs.js';
 import { CameraRig } from '../cameraRig.js';
 import { HUD, KT, FT, FPM } from '../ui/hud.js';
 import { AudioEngine } from '../audio/audio.js';
@@ -62,7 +63,8 @@ export class Game {
     );
 
     this.rig = new CameraRig(this.camera);
-    this.flight = new FlightModel();
+    const startSpec = getAircraft(this.settings.aircraft || DEFAULT_AIRCRAFT);
+    this.flight = new FlightModel(startSpec);
     this.flight.reset('runway');
     this.flight.windEnabled = this.settings.wind;
 
@@ -120,7 +122,7 @@ export class Game {
     menu.setLoadingProgress(0.62, 'Hanging the airframe…');
     await nextFrame();
 
-    this.aircraft = createAircraft();
+    this.aircraft = createAircraft(this.flight.p);
     this.scene.add(this.aircraft.group);
 
     this.shadowGroup = new THREE.Group();
@@ -129,6 +131,14 @@ export class Game {
 
     menu.setLoadingProgress(0.82, 'Laying out the course…');
     await nextFrame();
+
+    // Aircraft picker: the menu is the only place a type is chosen, and the swap
+    // is immediate so the menu scene shows what you are about to fly.
+    document.querySelectorAll('[data-aircraft]').forEach((btn) => {
+      btn.addEventListener('click', () => this.selectAircraft(btn.dataset.aircraft));
+    });
+    this.markAircraftChips();
+    this.refreshAircraftCopy();
 
     this.rings = new RingCourse(this.scene);
     this.rings.setVisible(false);
@@ -171,8 +181,73 @@ export class Game {
     if (!silent) this.audio.playClick();
   }
 
+  /** Swap airframe + flight model, and rebuild the mesh to match. */
+  applyAircraft(spec) {
+    if (this.flight.p?.id === spec.id) return;
+    this.flight = new FlightModel(spec);
+    this.flight.windEnabled = this.settings.wind;
+
+    if (this.aircraft) {
+      this.scene.remove(this.aircraft.group);
+      if (this.shadowGroup) this.shadowGroup.remove(this.aircraft.shadow);
+    }
+    this.aircraft = createAircraft(spec);
+    this.scene.add(this.aircraft.group);
+    if (this.shadowGroup && this.aircraft.shadow) this.shadowGroup.add(this.aircraft.shadow);
+
+    this.hud.setAircraft(spec);
+    this.flight.reset('runway');
+    this.aircraft.group.position.copy(this.flight.position);
+    this.aircraft.group.quaternion.copy(this.flight.quaternion);
+  }
+
+  selectAircraft(id) {
+    const spec = getAircraft(id);
+    this.settings.aircraft = spec.id;
+    saveSettings(this.settings);
+    this.applyAircraft(spec);
+    this.markAircraftChips();
+    this.refreshAircraftCopy(spec);
+    this.hud.showBanner(`${spec.name} — ${spec.role}`, 'info', 1800);
+  }
+
+  /** The menu blurb and ATIS read the airframe, not a hardcoded Cessna. */
+  refreshAircraftCopy(spec = getAircraft(this.settings.aircraft || DEFAULT_AIRCRAFT)) {
+    const perf = analyse(spec);
+    const stall = Math.round(perf.stallKt);
+    const mass = spec.mass.toLocaleString('en-US');
+    const blurb = document.getElementById('menu-blurb');
+    if (blurb) {
+      const kind = spec.engine === 'jet'
+        ? `${mass} kg ${spec.role.split(' / ')[0].toLowerCase()}`
+        : `${mass} kg light aircraft`;
+      const tail = spec.engine === 'jet'
+        ? `Stall at ${stall} kt, ${Math.round(perf.vmaxKt)} kt flat out — plan the turn
+           well before the ridge.`
+        : 'Take off, fly the course, and put it back down in one piece.';
+      blurb.textContent = `A ${kind}, a 9 km stretch of procedural coast and mountain, and a
+        flight model that cares about angle of attack. ${tail}`;
+    }
+    const atis = document.getElementById('atis-text');
+    if (atis) {
+      const tail = spec.engine === 'jet'
+        ? `she stalls at ${stall} knots — keep the pattern under 300.`
+        : `she stalls around ${stall} knots.`;
+      atis.textContent = `Runway 18, wind light and variable. Terrain to the north rises to
+        1,300 m. Watch your angle of attack on climb-out — ${tail}`;
+    }
+  }
+
+  markAircraftChips() {
+    const active = this.settings.aircraft || DEFAULT_AIRCRAFT;
+    document.querySelectorAll('[data-aircraft]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.aircraft === active);
+    });
+  }
+
   startFlight(mode) {
     this.mode = mode;
+    this.applyAircraft(getAircraft(this.settings.aircraft || DEFAULT_AIRCRAFT));
     this.state = 'flying';
     this.paused = false;
     this.elapsed = 0;
@@ -285,9 +360,9 @@ export class Game {
       }
       case 'flaps': {
         if (this.state !== 'flying') return;
-        this.flight.flaps = (this.flight.flaps + 1) % FlapSettings.length;
+        this.flight.flaps = (this.flight.flaps + 1) % this.flight.p.flaps.length;
         this.audio.playClick();
-        this.hud.showBanner(`Flaps ${FlapSettings[this.flight.flaps].label}`, 'info', 1500);
+        this.hud.showBanner(`Flaps ${this.flight.flapLabel}`, 'info', 1500);
         break;
       }
       case 'pause':
@@ -371,8 +446,8 @@ export class Game {
 
   updateMenuScene(dt) {
     this.rig.updateMenu(dt, this._tmpVec.set(0, RUNWAY_ELEVATION + 55, 0), 720);
-    // Idle propeller.
-    this.aircraft.prop.rotation.z += dt * 1.2;
+    // Idle propeller (jets have none — their nozzles glow once throttled up).
+    if (this.aircraft.prop) this.aircraft.prop.rotation.z += dt * 1.2;
     this.updateShadow();
   }
 
@@ -469,12 +544,12 @@ export class Game {
       bankDeg: f.bankAngle / DEG,
       heading: f.heading,
       throttle: f.throttle,
-      flapsLabel: FlapSettings[f.flaps].label,
+      flapsLabel: f.flapLabel,
       gLoad: f.gLoad,
       aglFt: agl * FT,
       stalled: f.stalled,
       pullUp,
-      overspeed: f.airspeed * KT > 165,
+      overspeed: f.airspeed * KT > f.vneKt,
       onGround: f.onGround,
       groundSpeedKt: groundSpeed * KT,
       braking: f.brake > 0.05,

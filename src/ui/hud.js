@@ -1,4 +1,5 @@
 import { clamp } from '../core/noise.js';
+import { DEFAULT_GAUGES } from '../aircraft/specs.js';
 
 const KT = 1.94384;
 const FT = 3.28084;
@@ -27,12 +28,26 @@ function polar(cx, cy, r, deg) {
 export class HUD {
   constructor(root) {
     this.root = root;
+    this.gauges = { ...DEFAULT_GAUGES };
+    this.aircraftId = 'c172';
     this.root.innerHTML = '';
     this.build();
     this.lastWarn = '';
   }
 
+  /** Re-scale the instruments for a different airframe. No-op if unchanged. */
+  setAircraft(spec) {
+    if (!spec || spec.id === this.aircraftId) return;
+    this.aircraftId = spec.id;
+    this.gauges = { ...DEFAULT_GAUGES, ...(spec.gauges || {}) };
+    this.build();
+  }
+
   build() {
+    const G = this.gauges;
+    // Rebuilding replaces the instrument cluster; it must never stack a second
+    // copy on top (duplicate compass tapes were exactly what happened first).
+    this.root.innerHTML = '';
     // ---- top bar: mission + compass ----
     const top = el('div', 'hud-topbar');
     this.mission = el('div', 'mission-panel hidden');
@@ -59,13 +74,13 @@ export class HUD {
       label: 'IAS',
       unit: 'kt',
       min: 0,
-      max: 200,
-      majorStep: 40,
-      minorStep: 10,
+      max: G.speedMax,
+      majorStep: G.speedMajor,
+      minorStep: G.speedMinor,
       startAngle: -130,
       endAngle: 130,
-      redline: 160,
-      white: [48, 129],
+      redline: G.redline,
+      white: G.white,
     });
     instruments.appendChild(this.airspeed.wrap);
 
@@ -76,16 +91,16 @@ export class HUD {
       label: 'ALT',
       unit: 'ft',
       min: 0,
-      max: 12000,
-      majorStep: 2000,
-      minorStep: 500,
+      max: G.altMax,
+      majorStep: G.altMajor,
+      minorStep: G.altMinor,
       startAngle: -130,
       endAngle: 130,
       format: (v) => Math.round(v / 10) * 10,
     });
     instruments.appendChild(this.altimeter.wrap);
 
-    this.vsi = this.buildVSI();
+    this.vsi = this.buildVSI(G.vsiMax);
     instruments.appendChild(this.vsi.wrap);
 
     this.root.appendChild(instruments);
@@ -347,7 +362,7 @@ export class HUD {
     return { wrap, rot, bankPointer };
   }
 
-  buildVSI() {
+  buildVSI(scale = 2000) {
     // A slim vertical speed tape, styled like the glass instruments.
     const wrap = el('div', 'vsi');
     const s = svg('svg', { viewBox: '0 0 44 116', class: 'vsi-svg' });
@@ -368,10 +383,10 @@ export class HUD {
     s.appendChild(marker);
 
     const up = svg('text', { x: cx, y: 9, 'text-anchor': 'middle', fill: 'rgba(255,255,255,0.45)', 'font-size': 7, 'font-family': 'inherit' });
-    up.textContent = '+2';
+    up.textContent = `+${scale / 1000}`;
     s.appendChild(up);
     const dn = svg('text', { x: cx, y: 107, 'text-anchor': 'middle', fill: 'rgba(255,255,255,0.45)', 'font-size': 7, 'font-family': 'inherit' });
-    dn.textContent = '-2';
+    dn.textContent = `-${scale / 1000}`;
     s.appendChild(dn);
 
     const label = svg('text', { x: cx, y: 113, 'text-anchor': 'middle', fill: 'rgba(160,200,240,0.75)', 'font-size': 7, 'letter-spacing': '1', 'font-family': 'inherit' });
@@ -379,7 +394,7 @@ export class HUD {
     s.appendChild(label);
 
     wrap.appendChild(s);
-    return { wrap, marker, mid, top, bottom };
+    return { wrap, marker, mid, top, bottom, scale };
   }
 
   /* --------------------------------------------------------------- frame -- */
@@ -391,13 +406,13 @@ export class HUD {
     // Airspeed needle (clamped to the dial).
     this.airspeed.needle.setAttribute(
       'transform',
-      `rotate(${this.airspeed.angleFor(clamp(kt, 0, 200))} ${this.airspeed.cx} ${this.airspeed.cy})`
+      `rotate(${this.airspeed.angleFor(clamp(kt, 0, this.airspeed.cfg.max))} ${this.airspeed.cx} ${this.airspeed.cy})`
     );
     this.airspeed.readout.textContent = String(Math.round(kt)).padStart(3, '0');
 
     this.altimeter.needle.setAttribute(
       'transform',
-      `rotate(${this.altimeter.angleFor(clamp(altFt, 0, 12000))} ${this.altimeter.cx} ${this.altimeter.cy})`
+      `rotate(${this.altimeter.angleFor(clamp(altFt, 0, this.altimeter.cfg.max))} ${this.altimeter.cx} ${this.altimeter.cy})`
     );
     this.altimeter.readout.textContent = Math.round(altFt).toLocaleString('en-US');
 
@@ -413,9 +428,9 @@ export class HUD {
     this.compass.inner.setAttribute('transform', `translate(${width / 2 - heading * pxPerDeg}, 0)`);
     this.compass.readout.textContent = String(Math.round(heading) % 360).padStart(3, '0') + '°';
 
-    // VSI: map +-2000 fpm onto the tape.
+    // VSI: map the airframe's climb-rate range onto the tape.
     const { top, bottom } = this.vsi;
-    const vsiY = (top + bottom) / 2 - clamp(vsiFpm / 2000, -1, 1) * ((bottom - top) / 2);
+    const vsiY = (top + bottom) / 2 - clamp(vsiFpm / this.vsi.scale, -1, 1) * ((bottom - top) / 2);
     this.vsi.marker.setAttribute('y', vsiY - 4.5);
 
     // Status strip.

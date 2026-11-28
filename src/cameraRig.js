@@ -55,6 +55,10 @@ export class CameraRig {
 
   update(dt, flight) {
     const mode = this.mode;
+    // Camera stations are metres, and a Su-30 is twice the aircraft a 172 is:
+    // without this the chase cam sits on the tail and the nose cam sits inside
+    // the radome.
+    const vs = flight.p?.viewScale || 1;
     this._quat.copy(flight.quaternion);
     this._fwd.set(0, 0, -1).applyQuaternion(this._quat);
     this._up.set(0, 1, 0).applyQuaternion(this._quat);
@@ -65,7 +69,7 @@ export class CameraRig {
       // Nose cam: an unobstructed forward view from the pilot's eye position.
       this._pos
         .copy(flight.position)
-        .add(new THREE.Vector3(0, 1.05, -2.1).applyQuaternion(this._quat));
+        .add(new THREE.Vector3(0, 1.05 * vs, -2.1 * vs).applyQuaternion(this._quat));
       this.position.lerp(this._pos, Math.min(1, dt * 26));
       this.target
         .copy(this.position)
@@ -79,7 +83,7 @@ export class CameraRig {
       // A fixed point on the wing, looking forward past the nose.
       this._pos
         .copy(flight.position)
-        .add(new THREE.Vector3(4.6, 1.5, 1.8).applyQuaternion(this._quat));
+        .add(new THREE.Vector3(4.6 * vs, 1.5 * vs, 1.8 * vs).applyQuaternion(this._quat));
       this.position.lerp(this._pos, Math.min(1, dt * 18));
       this.target
         .copy(flight.position)
@@ -91,6 +95,8 @@ export class CameraRig {
       this.camera.fov = mix(this.camera.fov, 62, Math.min(1, dt * 3));
     } else {
       // Chase: sit behind and above, lagging the airframe a little.
+      // Chase stays put: a bigger airframe simply fills more of the frame, which
+      // is the point of flying one. Only the station-based views need scaling.
       const back = 25 + speedFactor * 6;
       const height = 6.2 + speedFactor * 1.4;
       this._pos.copy(flight.position).add(
@@ -105,8 +111,8 @@ export class CameraRig {
 
       this.target
         .copy(flight.position)
-        .addScaledVector(this._fwd, 26)
-        .add(new THREE.Vector3(0, 1.4, 0).applyQuaternion(this._quat));
+        .addScaledVector(this._fwd, 26 * vs)
+        .add(new THREE.Vector3(0, 1.4 * vs, 0).applyQuaternion(this._quat));
 
       this.camera.position.copy(this.position);
       this.camera.up.set(0, 1, 0);

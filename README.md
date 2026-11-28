@@ -1,8 +1,8 @@
 # Skyward — Flight Simulator
 
-A semi-realistic flight simulator that runs in the browser. One light aircraft, a procedural
-coastline and mountain range, a flight model that cares about angle of attack, and controls that
-work with a keyboard or a pair of thumbs.
+A semi-realistic flight simulator that runs in the browser. Four airframes — a light trainer and
+three jets of the Myanmar Air Force — over a procedural coastline and mountain range, with a flight
+model that cares about angle of attack and controls that work with a keyboard or a pair of thumbs.
 
 Built with [Three.js](https://threejs.org/) and [Vite](https://vite.dev/). No downloaded art or
 audio assets — terrain, aircraft, textures and every sound effect are generated at runtime.
@@ -25,6 +25,10 @@ npm run build    # production bundle in dist/
 | **En route** — 109 kt in a bank over the valley | **Ring course** — gate 2 ahead, guidance beam |
 | ![Nose cam](screenshots/05-nosecam.png) | ![Mobile](screenshots/06-mobile.png) |
 | **Nose cam** — pilot's-eye view | **Mobile** — thumb stick, throttle lever, rudder, brakes |
+| ![Su-30SME](screenshots/08-su30.png) | ![Fleet picker](screenshots/09-fleet.png) |
+| **Su-30SME** — 546 kt, cans lit, 800 kt ASI and a 60,000 ft altimeter | **Fleet** — pick an airframe before you pick a mode |
+| ![MiG-29 on mobile](screenshots/10-mig29-mobile.png) | |
+| **MiG-29 on a phone** — same HUD, rescaled instruments | |
 
 Captured in headless Chromium with SwiftShader (software WebGL), so antialiasing and
 frame timing are worse than on real hardware.
@@ -48,11 +52,14 @@ You start parked at the south end of runway 18 facing north.
 | Restart | `R` | — |
 | Mute | `M` | — |
 
-**Takeoff:** full power, keep straight with the rudder, ease back at ~55 kt. She stalls around
-50 kt — the horn is not decorative.
+**Takeoff (trainer):** full power, keep straight with the rudder, ease back at ~55 kt. She stalls
+around 50 kt — the horn is not decorative.
 
-**Landing:** throttle back, 20° of flap, hold 65 kt, and cross the threshold at less than
+**Landing (trainer):** throttle back, 20° of flap, hold 65 kt, and cross the threshold at less than
 500 ft/min with the wings level. Anything harder than −900 ft/min is going to bend something.
+
+Jet numbers are on the aircraft chips and on the ATIS panel — the trainer's 65 kt approach would
+have a MiG-29 falling out of the sky.
 
 Two modes:
 
@@ -64,6 +71,36 @@ Two modes:
   shows in the hull readout, and there is one life. Clear all six to win.
 
 ![Combat patrol](screenshots/07-combat.png)
+
+---
+
+## The fleet
+
+Pick an airframe on the main menu before choosing a mode; the choice is remembered. Every aircraft
+is a full specification — mass, wing area, thrust, drag, flap schedule, g-limits, instrument ranges
+and camera stations — and one flight model is driven by all of them, so they handle differently
+rather than just wearing different paint.
+
+| Aircraft | Role | Mass | Stall | Vmax | T/W | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cessna 172S | Trainer | 1,043 kg | 49 kt | 126 kt | 0.28 | The original model, unchanged. 200 kt ASI, 12,000 ft altimeter |
+| Yak-130 | Lead-in fighter / strike | 7,500 kg | 103 kt | 410 kt | 0.67 | Single fin, single engine; 600 kt ASI |
+| MiG-29 | Air superiority | 14,000 kg | 123 kt | 643 kt | 1.19 | Twin canted tails, twin nacelles; best thrust-to-weight in the game |
+| Su-30SME | Heavy multirole | 24,000 kg | 118 kt | 608 kt | 1.06 | Longest airframe, 750 kt redline, 60,000 ft altimeter |
+
+Computed by `analyse()` in `src/aircraft/specs.js`; the trainer column reproduces the numbers the
+notebook derives independently (49 kt stall, 127 kt Vmax).
+
+**On "bombers".** The Myanmar Air Force has no true bomber in service. Its strike work falls to the
+Su-30SME and the Yak-130, with the K-8 for lighter work, so those are the two ground-attack
+airframes modelled here — inventing a bomber type would have been fiction. If you want the bomber
+*feel*, the next honest step is stores: iron bombs and rocket pods on the Su-30/Yak-130 with a
+CCIP-style sight, not a new aircraft.
+
+Jets get an afterburner plume above ~85 % throttle, no propeller, and an instrument cluster scaled
+to the airframe (an 800 kt ASI, a 60,000 ft altimeter, a ±20,000 ft/min VSI). The chase camera
+stays where it is so a fighter fills more of the frame; the nose and wing cameras scale with the
+airframe so the eye sits behind the canopy rather than inside the radome.
 
 ---
 
@@ -128,8 +165,9 @@ src/styles.css             all UI styling and the responsive HUD layout
 src/core/noise.js          value noise, fBm, ridged multifractal
 src/world/terrain.js       height field, normals, colours, runway geometry constants
 src/world/world.js         sky dome, terrain mesh, water, aerodrome, forest, clouds
-src/aircraft/flightModel.js  aerodynamics, rotation, ground contact, crash detection
-src/aircraft/aircraftMesh.js low-poly airframe + animated control surfaces
+src/aircraft/specs.js      the four airframes: mass, wing, thrust, flaps, gauges + analyse()
+src/aircraft/flightModel.js aerodynamics, rotation, ground contact, crash detection
+src/aircraft/aircraftMesh.js low-poly airframes + animated control surfaces
 src/cameraRig.js           chase / cockpit / wing cameras with smoothing
 src/input/controls.js      keyboard + touch + wheel into one command object
 src/ui/hud.js              SVG instruments: ASI, attitude, altimeter, compass, VSI
@@ -146,6 +184,8 @@ src/game/game.js           state machine and the frame loop
 - Settings persist in `localStorage` under `skyward.settings.v1`; the best course time under
   `skyward.bestRingTime`.
 - Graphics quality only changes render resolution — geometry is fixed at load.
+- All four airframes take off inside the 1,300 m runway (ground roll 345 m for the trainer,
+  560–685 m for the jets at full fuel); nothing needs a longer strip.
 - WebGL2 (or WebGL1) is required; the app shows a clear message if the browser can't provide it.
 - Verified without a GPU by simulating the flight model numerically and building the world in
   Node (see the test notes in the commit history).

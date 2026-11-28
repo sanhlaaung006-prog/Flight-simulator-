@@ -1456,3 +1456,43 @@ body {
     50% { transform: rotate(-90deg); }
   }
 }
+
+/* ---------------------------------------------------------- aircraft picker -- */
+.aircraft-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 4px 0 10px;
+}
+
+.aircraft-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.aircraft-chip:hover { border-color: rgba(255, 255, 255, 0.3); }
+.aircraft-chip.active {
+  border-color: #6fb6e8;
+  background: rgba(111, 182, 232, 0.14);
+  box-shadow: 0 0 0 1px rgba(111, 182, 232, 0.35) inset;
+}
+.aircraft-chip .chip-name { font: 600 13px/1.2 system-ui, sans-serif; }
+.aircraft-chip .chip-role {
+  font: 400 10.5px/1.2 system-ui, sans-serif;
+  opacity: 0.66;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 760px) {
+  .aircraft-picker { grid-template-columns: repeat(2, 1fr); }
+}

@@ -95,11 +95,31 @@
               </div>
             </div>
 
-            <p class="menu-blurb">
+            <p class="menu-blurb" id="menu-blurb">
               A 1,043&nbsp;kg light aircraft, a 9&nbsp;km stretch of procedural coast and mountain,
               and a flight model that cares about angle of attack. Take off, fly the course, and
               put it back down in one piece.
             </p>
+
+              <div class="aircraft-picker" role="group" aria-label="Aircraft">
+                <button class="aircraft-chip" data-aircraft="c172">
+                  <span class="chip-name">Cessna 172S</span>
+                  <span class="chip-role">Trainer 49kt</span>
+                </button>
+                <button class="aircraft-chip" data-aircraft="yak130">
+                  <span class="chip-name">Yak-130</span>
+                  <span class="chip-role">Strike 103kt</span>
+                </button>
+                <button class="aircraft-chip" data-aircraft="mig29">
+                  <span class="chip-name">MiG-29</span>
+                  <span class="chip-role">Fighter 123kt</span>
+                </button>
+                <button class="aircraft-chip" data-aircraft="su30">
+                  <span class="chip-name">Su-30SME</span>
+                  <span class="chip-role">Heavy 118kt</span>
+                </button>
+              </div>
+
 
             <div class="menu-actions">
               <button id="btn-free" class="btn btn-primary">
@@ -145,8 +165,9 @@
               <div class="panel-title">Field report</div>
               <p class="atc">
                 <span class="atc-tag">ATIS</span>
-                Runway 18, wind light and variable. Terrain to the north rises to 1,300&nbsp;m.
-                Watch your angle of attack on climb-out — she stalls around 50&nbsp;knots.
+                <span id="atis-text">Runway 18, wind light and variable. Terrain to the north
+                rises to 1,300&nbsp;m. Watch your angle of attack on climb-out — she stalls around
+                50&nbsp;knots.</span>
               </p>
             </div>
           </aside>

@@ -38,6 +38,33 @@ export const FlapSettings = [
   { label: '30', cl: 0.46, cd: 0.06, alphaTrim: -0.045 },
 ];
 
+/**
+ * The trainer's numbers, exactly as this file shipped them before aircraft were
+ * selectable. Every field is overridable per aircraft; see specs.js.
+ */
+export const DEFAULTS = {
+  mass: MASS,
+  wingArea: WING_AREA,
+  span: WING_SPAN,
+  maxThrust: MAX_THRUST,
+  thrustLapse: 0.42,
+  thrustRhoExp: THRUST_RHO_EXP,
+  cl0: CL0_BASE,
+  clAlpha: CL_ALPHA,
+  alphaStall: ALPHA_STALL,
+  cd0: CD0,
+  inducedK: INDUCED_K,
+  gearDrag: GEAR_DRAG,
+  sideForce: SIDE_FORCE,
+  gPos: 3.8,
+  gNeg: -1.5,
+  brakeCoef: BRAKE_COEF,
+  vneKt: 163,
+  wheelHeight: WHEEL_HEIGHT,
+  viewScale: 1,
+  flaps: FlapSettings,
+};
+
 const _v = new THREE.Vector3();
 const _vb = new THREE.Vector3();
 const _air = new THREE.Vector3();
@@ -56,8 +83,11 @@ export function airDensity(altitude) {
 }
 
 export class FlightModel {
-  constructor() {
-    this.position = new THREE.Vector3(0, RUNWAY_ELEVATION + WHEEL_HEIGHT, RUNWAY_LENGTH / 2 - 120);
+  constructor(spec = {}) {
+    // Spread the trainer defaults first, so any aircraft only states what differs.
+    this.p = { ...DEFAULTS, ...spec };
+    if (!spec.flaps) this.p.flaps = DEFAULTS.flaps;
+    this.position = new THREE.Vector3(0, RUNWAY_ELEVATION + this.p.wheelHeight, RUNWAY_LENGTH / 2 - 120);
     this.quaternion = new THREE.Quaternion();
     this.velocity = new THREE.Vector3();
     this.angularVelocity = new THREE.Vector3();
@@ -118,7 +148,7 @@ export class FlightModel {
       this.throttle = 0.62;
       this.onGround = false;
     } else {
-      this.position.set(0, RUNWAY_ELEVATION + WHEEL_HEIGHT, RUNWAY_LENGTH / 2 - 120);
+      this.position.set(0, RUNWAY_ELEVATION + this.p.wheelHeight, RUNWAY_LENGTH / 2 - 120);
       this.quaternion.setFromEuler(new THREE.Euler(0, 0, 0));
       this.velocity.set(0, 0, 0);
       this.throttle = 0;
@@ -176,7 +206,7 @@ export class FlightModel {
   }
 
   step(dt) {
-    const flap = FlapSettings[this.flaps];
+    const flap = this.p.flaps[this.flaps];
 
     // Air-relative velocity drives everything aerodynamic.
     _air.copy(this.velocity).sub(this.wind);
@@ -197,25 +227,25 @@ export class FlightModel {
     this.beta = forwardComp > 0.6 ? betaRaw : 0;
 
     // ---- Lift coefficient, including the post-stall droop ----
-    const cl0 = CL0_BASE + flap.cl;
-    const clMax = cl0 + CL_ALPHA * ALPHA_STALL;
+    const cl0 = this.p.cl0 + flap.cl;
+    const clMax = cl0 + this.p.clAlpha * this.p.alphaStall;
     const a = this.alpha;
     let cl;
     let stallSev = 0;
-    if (a > ALPHA_STALL) {
-      stallSev = clamp((a - ALPHA_STALL) / 0.13, 0, 1);
+    if (a > this.p.alphaStall) {
+      stallSev = clamp((a - this.p.alphaStall) / 0.13, 0, 1);
       cl = mix(clMax, clMax * 0.52, stallSev);
-    } else if (a < -ALPHA_STALL * 0.85) {
-      stallSev = clamp((-a - ALPHA_STALL * 0.85) / 0.13, 0, 1);
-      const clMin = cl0 - CL_ALPHA * ALPHA_STALL * 0.85;
+    } else if (a < -this.p.alphaStall * 0.85) {
+      stallSev = clamp((-a - this.p.alphaStall * 0.85) / 0.13, 0, 1);
+      const clMin = cl0 - this.p.clAlpha * this.p.alphaStall * 0.85;
       cl = mix(clMin, clMin * 0.55, stallSev);
     } else {
-      cl = cl0 + CL_ALPHA * a;
+      cl = cl0 + this.p.clAlpha * a;
     }
     this.stallSeverity = stallSev;
     this.stalled = stallSev > 0.12 && speed > 8;
 
-    let cd = CD0 + INDUCED_K * cl * cl + flap.cd + GEAR_DRAG;
+    let cd = this.p.cd0 + this.p.inducedK * cl * cl + flap.cd + this.p.gearDrag;
     cd += stallSev * 0.14;
 
     // ---- Forces in body space ----
@@ -225,9 +255,9 @@ export class FlightModel {
     // Thrust falls off with airspeed (prop efficiency) and with density (thin
     // air gives the propeller less to bite on). Without the density term the
     // aircraft had no service ceiling at all: it could climb to space.
-    const thrust = this.throttle * MAX_THRUST
-      * Math.pow(rho / RHO0, THRUST_RHO_EXP)
-      * (1 - 0.42 * clamp(speed / 95, 0, 1));
+    const thrust = this.throttle * this.p.maxThrust
+      * Math.pow(rho / RHO0, this.p.thrustRhoExp)
+      * (1 - this.p.thrustLapse * clamp(speed / 95, 0, 1));
     _force.z -= thrust;
 
     if (speed > 0.5) {
@@ -244,23 +274,23 @@ export class FlightModel {
       _lift.normalize();
 
       // Structural limit: the wing will not pull more than +3.8g / -1.5g.
-      const rawLift = q * WING_AREA * cl;
-      const liftMag = clamp(rawLift, -1.5 * MASS * G, 3.8 * MASS * G);
+      const rawLift = q * this.p.wingArea * cl;
+      const liftMag = clamp(rawLift, this.p.gNeg * this.p.mass * G, this.p.gPos * this.p.mass * G);
       _force.addScaledVector(_lift, liftMag);
-      this.gLoad = liftMag / (MASS * G);
+      this.gLoad = liftMag / (this.p.mass * G);
 
       // Drag opposes the airflow (in body space, the airflow is _vb).
-      const dragMag = q * WING_AREA * cd;
+      const dragMag = q * this.p.wingArea * cd;
       _force.addScaledVector(flow, -dragMag);
 
       // Side force damps sideslip so the aircraft tracks its nose.
-      _force.x -= q * WING_AREA * SIDE_FORCE * clamp(this.beta, -0.6, 0.6) * 0.35;
+      _force.x -= q * this.p.wingArea * this.p.sideForce * clamp(this.beta, -0.6, 0.6) * 0.35;
     } else {
       this.gLoad = 0;
     }
 
     // Convert to world and add gravity.
-    _force.applyQuaternion(this.quaternion).addScaledVector(_v.set(0, -G, 0), MASS);
+    _force.applyQuaternion(this.quaternion).addScaledVector(_v.set(0, -G, 0), this.p.mass);
 
     // ---- Rotational targets ----
     // Pitch is commanded as an angle of attack rather than a raw moment: the
@@ -306,7 +336,7 @@ export class FlightModel {
     }
 
     // ---- Integrate translation ----
-    this.velocity.addScaledVector(_force, dt / MASS);
+    this.velocity.addScaledVector(_force, dt / this.p.mass);
     this.position.addScaledVector(this.velocity, dt);
 
     this.handleGround(dt, speed);
@@ -322,7 +352,7 @@ export class FlightModel {
     const x = this.position.x;
     const z = this.position.z;
     const ground = surfaceHeight(x, z);
-    const contactY = ground + WHEEL_HEIGHT;
+    const contactY = ground + this.p.wheelHeight;
 
     // Clear of the surface: nothing to do, whatever the vertical speed.
     if (this.position.y > contactY + 0.06) {
@@ -384,7 +414,7 @@ export class FlightModel {
     // Rolling / braking friction.
     const planar = Math.hypot(this.velocity.x, this.velocity.z);
     if (planar > 0.01) {
-      const braking = this.brake > 0.05 ? BRAKE_COEF * this.brake : 0;
+      const braking = this.brake > 0.05 ? this.p.brakeCoef * this.brake : 0;
       const rolling = onRunway(x, z, 20) ? 0.035 : 0.16;
       const decel = (rolling + braking) * G;
       const newPlanar = Math.max(0, planar - decel * dt);
@@ -408,6 +438,15 @@ export class FlightModel {
     this.velocity.multiplyScalar(0.25);
     this.angularVelocity.set(0, 0, 0);
   }
-}
 
+  /** Flap label for the current setting, per aircraft. */
+  get flapLabel() {
+    return this.p.flaps[this.flaps]?.label ?? 'UP';
+  }
+
+  /** Never-exceed speed in knots, per aircraft. */
+  get vneKt() {
+    return this.p.vneKt;
+  }
+}
 export { WHEEL_HEIGHT, MASS, WING_SPAN };
