@@ -64,6 +64,12 @@ Two modes:
 
 ## The flight model
 
+There is a companion Kaggle notebook, [`notebooks/skyward_flight_envelope.ipynb`](notebooks/skyward_flight_envelope.ipynb),
+that analyses this model: lift curve, drag polar, stall speeds, Vmax, climb and ceiling, takeoff
+and landing distances, the V-n envelope, and a comparison against a real Cessna 172. It is how
+two bugs below were found — an unbounded service ceiling and brakes that stopped the aircraft in
+twelve metres.
+
 `src/aircraft/flightModel.js` is the interesting part. It is not a scripted arcade feel, and it is
 not a full 6-DOF blade-element model either — it sits in between, where the numbers that matter
 are real:
@@ -73,11 +79,14 @@ are real:
   and an accompanying drag rise. AoA is computed from the air-relative velocity in the body frame.
 - **Drag** is `CD0 + k·CL²` plus flap and gear drag.
 - **Flaps** add lift and drag, and shift the trimmed angle of attack.
-- **Thrust** is 2.85 kN at sea level, tapering with airspeed as prop efficiency drops.
+- **Thrust** is 2.85 kN at sea level, tapering with airspeed as prop efficiency drops and with
+  air density as the propeller loses bite in thin air, which is what gives the aircraft a real
+  service ceiling (about 27,000 ft) instead of an unlimited one.
 - **Stall** is emergent, not scripted: pitch up enough and the wing stops flying, the nose drops,
   and the buffet shakes the airframe. Recovery is the real one — unload, add power, then pull.
 - **Structural limit** of +3.8 g / −1.5 g on the wing.
-- **Ground handling** includes rolling friction, brakes, nosewheel steering, and touchdown
+- **Ground handling** includes rolling friction, brakes (0.35 g with the pedals through the
+  floor, so a landing roll is a few hundred feet and not a few yards), nosewheel steering, and touchdown
   detection that distinguishes a smooth landing from a wingtip strike.
 - **Wind and gusts** drift the air mass, so the aircraft is always flying through slowly moving air.
 

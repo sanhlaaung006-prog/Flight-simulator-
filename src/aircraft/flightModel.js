@@ -14,7 +14,10 @@ const G = 9.80665;
 const MASS = 1043;          // kg
 const WING_AREA = 16.2;     // m^2
 const WING_SPAN = 11.0;     // m
-const MAX_THRUST = 2850;    // N
+const MAX_THRUST = 2850;    // N, static at sea level
+const RHO0 = 1.225;         // kg/m^3, sea-level density
+const THRUST_RHO_EXP = 0.8; // prop thrust falls off with density
+const BRAKE_COEF = 0.35;    // ~3.4 m/s^2 of deceleration, a hard stop for a 172
 const CL0_BASE = 0.28;
 const CL_ALPHA = 4.9;       // per radian
 const ALPHA_STALL = 0.27;   // rad (~15.5 deg)
@@ -49,7 +52,7 @@ const _euler = new THREE.Euler();
 
 /** Air density from a standard-atmosphere-ish exponential fit. */
 export function airDensity(altitude) {
-  return 1.225 * Math.exp(-Math.max(altitude, 0) / 8500);
+  return RHO0 * Math.exp(-Math.max(altitude, 0) / 8500);
 }
 
 export class FlightModel {
@@ -219,7 +222,12 @@ export class FlightModel {
     _force.set(0, 0, 0);
 
     // Thrust along -Z.
-    const thrust = this.throttle * MAX_THRUST * (1 - 0.42 * clamp(speed / 95, 0, 1));
+    // Thrust falls off with airspeed (prop efficiency) and with density (thin
+    // air gives the propeller less to bite on). Without the density term the
+    // aircraft had no service ceiling at all: it could climb to space.
+    const thrust = this.throttle * MAX_THRUST
+      * Math.pow(rho / RHO0, THRUST_RHO_EXP)
+      * (1 - 0.42 * clamp(speed / 95, 0, 1));
     _force.z -= thrust;
 
     if (speed > 0.5) {
@@ -376,7 +384,7 @@ export class FlightModel {
     // Rolling / braking friction.
     const planar = Math.hypot(this.velocity.x, this.velocity.z);
     if (planar > 0.01) {
-      const braking = this.brake > 0.05 ? 3.2 * this.brake : 0;
+      const braking = this.brake > 0.05 ? BRAKE_COEF * this.brake : 0;
       const rolling = onRunway(x, z, 20) ? 0.035 : 0.16;
       const decel = (rolling + braking) * G;
       const newPlanar = Math.max(0, planar - decel * dt);

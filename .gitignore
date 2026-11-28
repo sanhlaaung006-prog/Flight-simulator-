@@ -8,3 +8,4 @@ dist-ssr/
 npm-debug.log*
 .arena/
 coverage/
+notebooks/*.csv
