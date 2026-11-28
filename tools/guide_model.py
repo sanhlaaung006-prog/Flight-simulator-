@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import traceback
 from pathlib import Path
 
 from llama_cpp import Llama
@@ -123,18 +124,9 @@ def survivors_of(pass_b: str) -> list[str]:
     return [ln.strip(" -*•") for ln in tail.splitlines() if re.search(r"\.js:\d+", ln)]
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True, help="path to a .gguf file")
-    ap.add_argument("--target", default="src/aircraft/flightModel.js")
-    ap.add_argument("--ledger", default="tools/review_ledger.json")
-    ap.add_argument("--ctx", type=int, default=16384)
-    ap.add_argument("--threads", type=int, default=os.cpu_count() or 4)
-    ap.add_argument("--max-tokens", type=int, default=700)
-    ap.add_argument("--out", default="review/guided")
-    args = ap.parse_args()
-
+def run(args: argparse.Namespace) -> int:
     root = Path(".").resolve()
+
     target = root / args.target
     listing = numbered(target)
 
@@ -144,7 +136,10 @@ def main() -> int:
         ledger = json.loads(ledger_path.read_text())
         checked = "\n".join(f"- line {ln}: {why}" for ln, why in sorted(ledger.items(), key=lambda kv: int(kv[0])))
 
-    print(f"loading {args.model} (ctx {args.ctx}, threads {args.threads})", flush=True)
+    size = Path(args.model).stat().st_size if Path(args.model).exists() else 0
+    print(f"loading {args.model} ({size/1e9:.2f} GB, ctx {args.ctx}, threads {args.threads})", flush=True)
+    if size < 100_000_000:
+        raise RuntimeError(f"{args.model} is {size} bytes; that is not a 7B model file")
     llm = Llama(model_path=args.model, n_ctx=args.ctx, n_threads=args.threads,
                 n_batch=512, verbose=False)
 
@@ -183,6 +178,39 @@ def main() -> int:
             fh.write("\n".join(f"- {s}" for s in survived) or "_nothing_")
             fh.write("\n")
     return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True, help="path to a .gguf file")
+    ap.add_argument("--target", default="src/aircraft/flightModel.js")
+    ap.add_argument("--ledger", default="tools/review_ledger.json")
+    ap.add_argument("--ctx", type=int, default=16384)
+    ap.add_argument("--threads", type=int, default=os.cpu_count() or 4)
+    ap.add_argument("--max-tokens", type=int, default=700)
+    ap.add_argument("--out", default="review/guided")
+    args = ap.parse_args()
+
+    # The job log is on a host the operator cannot reach, so anything that goes
+    # wrong is written next to the report and committed with it.
+    out = Path(args.out)
+    try:
+        return run(args)
+    except Exception:
+        out.mkdir(parents=True, exist_ok=True)
+        detail = traceback.format_exc()
+        try:
+            import llama_cpp
+            detail += f"\nllama_cpp: {getattr(llama_cpp, '__version__', '?')}\n"
+        except Exception as exc:  # noqa: BLE001
+            detail += f"\nllama_cpp import failed: {exc}\n"
+        model = Path(args.model)
+        detail += f"model: {args.model} exists={model.exists()} "
+        if model.exists():
+            detail += f"size={model.stat().st_size} magic={model.open('rb').read(4)!r}"
+        (out / "diagnostics.txt").write_text(detail)
+        print(detail, file=sys.stderr)
+        raise
 
 
 if __name__ == "__main__":

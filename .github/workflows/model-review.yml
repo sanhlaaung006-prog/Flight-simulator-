@@ -48,6 +48,7 @@ jobs:
 
       - name: Fetch the quantised weights
         run: |
+          set -eu
           python - <<'PY'
           import json, os, urllib.request
           repo = os.environ["GGUF_REPO"]
@@ -59,10 +60,14 @@ jobs:
           open("/tmp/gguf.txt", "w").write(picks[0])
           PY
           FILE=$(cat /tmp/gguf.txt)
-          echo "downloading $FILE"
-          curl -sSL --retry 3 -o /tmp/model.gguf \
-            "https://huggingface.co/${GGUF_REPO}/resolve/main/${FILE}"
+          URL="https://huggingface.co/${GGUF_REPO}/resolve/main/${FILE}"
+          echo "downloading $URL"
+          # -f matters: without it curl exits 0 on a 404 and leaves an XML error
+          # page on disk, which then fails at model load with a useless message.
+          curl -fSL --retry 3 --retry-delay 5 -o /tmp/model.gguf "$URL"
           ls -lh /tmp/model.gguf
+          head -c 4 /tmp/model.gguf | grep -q GGUF || {
+            echo "not a gguf file:"; head -c 300 /tmp/model.gguf; exit 1; }
 
       - name: Two passes
         run: >
