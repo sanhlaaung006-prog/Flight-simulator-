@@ -1,14 +1,17 @@
 name: model review
 
-# Runs a small open-weights coding model over the source on a GitHub-hosted
-# runner. This exists because the machine that builds the app has no GPU and no
-# route to a model hub; a public repo's CI does.
+# Runs small open-weights coding models over the source on GitHub-hosted runners.
+# This exists because the machine that builds the app has no GPU and no route to
+# a model hub; a public repo's CI does.
 #
-# It is a smoke test of the whole chain (download -> load -> prompt -> report)
-# and a second pair of eyes on flightModel.js. A 1.5B model is a reviewer of
-# limited judgement: treat its output as leads, and check each `file:line` claim
-# against the source before believing it. For better reviews, dispatch this with
-# a larger model, or use notebooks/kaggle_open_model_review.ipynb on a GPU.
+# The tasks are independent, so they run as a matrix: one runner per task, in
+# parallel. A single publisher job collects the artifacts and commits them once,
+# which keeps three concurrent runners from racing each other on the branch.
+#
+# A 1.5B model is a reviewer of limited judgement: treat its output as leads, and
+# check each `file:line` claim against the source before believing it. For better
+# reviews, dispatch with a larger model, or use
+# notebooks/kaggle_open_model_review.ipynb on a GPU.
 
 on:
   workflow_dispatch:
@@ -32,10 +35,14 @@ jobs:
   review:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        task: [audit, docstrings, tests]
+    name: ${{ matrix.task }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
@@ -52,26 +59,41 @@ jobs:
           python - <<'PY'
           import os, torch
           print("cpus:", os.cpu_count(), "| torch:", torch.__version__, "| threads:", torch.get_num_threads())
-          print("mem GB:", round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9, 1))
           PY
 
-      - name: Audit the flight model
+      - name: Run ${{ matrix.task }}
         env:
           MODEL: ${{ inputs.model || 'Qwen/Qwen2.5-Coder-1.5B-Instruct' }}
           CAP: ${{ inputs.max_new_tokens || '768' }}
-        run: python tools/model_review.py --task audit --model "$MODEL" --max-new-tokens "$CAP" --out review
+        run: python tools/model_review.py --task "${{ matrix.task }}" --model "$MODEL" --max-new-tokens "$CAP" --out "review-${{ matrix.task }}"
 
-      - name: JSDoc for the noise helpers
-        env:
-          MODEL: ${{ inputs.model || 'Qwen/Qwen2.5-Coder-1.5B-Instruct' }}
-          CAP: ${{ inputs.max_new_tokens || '768' }}
-        run: python tools/model_review.py --task docstrings --model "$MODEL" --max-new-tokens "$CAP" --out review
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-${{ matrix.task }}
+          path: review-${{ matrix.task }}/
+          if-no-files-found: warn
 
-      # The artifact and the job log both live on hosts the build sandbox cannot
+  publish:
+    needs: review
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: review-*
+          path: review
+          merge-multiple: true
+
+      # Artifacts and job logs are served from hosts the build sandbox cannot
       # reach, so the report is also committed back to the branch it came from.
       - name: Commit the report back to the branch
-        if: always()
         run: |
+          ls -la review/ || true
           git config user.name  "model-review"
           git config user.email "model-review@users.noreply.github.com"
           git add review/
@@ -81,10 +103,3 @@ jobs:
             git commit -m "model review output, from CI"
             git push
           fi
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: model-review
-          path: review/
-          if-no-files-found: warn
