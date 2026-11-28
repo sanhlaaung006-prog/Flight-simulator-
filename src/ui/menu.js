@@ -54,6 +54,7 @@ export class MenuUI {
   bind() {
     $('btn-free').addEventListener('click', () => this.onStart('free'));
     $('btn-rings').addEventListener('click', () => this.onStart('rings'));
+    $('btn-combat').addEventListener('click', () => this.onStart('combat'));
 
     $('btn-help').addEventListener('click', () => this.openHelp('menu'));
     $('btn-help-close').addEventListener('click', () => this.closeHelp());

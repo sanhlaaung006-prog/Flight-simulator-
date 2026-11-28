@@ -59,6 +59,11 @@ Two modes:
 - **Free flight** — take off and go wherever. Landings are scored but don't end the flight.
 - **Ring course** — eight gates laid out over the terrain, then a landing back at the aerodrome
   to finish. Your best time is stored locally.
+- **Combat patrol** — six bandits over the bay. Guns are hitscan with visible tracers, bandits
+  patrol until you come inside 900 m and then turn in, every hit you take shakes the camera and
+  shows in the hull readout, and there is one life. Clear all six to win.
+
+![Combat patrol](screenshots/07-combat.png)
 
 ---
 

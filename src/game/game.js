@@ -7,6 +7,7 @@ import { CameraRig } from '../cameraRig.js';
 import { HUD, KT, FT, FPM } from '../ui/hud.js';
 import { AudioEngine } from '../audio/audio.js';
 import { RingCourse } from './rings.js';
+import { Combat } from '../combat/combat.js';
 import { MenuUI, loadSettings, saveSettings } from '../ui/menu.js';
 import { Controls } from '../input/controls.js';
 import { clamp } from '../core/noise.js';
@@ -130,6 +131,9 @@ export class Game {
     this.rings = new RingCourse(this.scene);
     this.rings.setVisible(false);
 
+    this.combat = new Combat(this.scene, this.hud, this.audio);
+    this.combat.setActive(false);
+
     this.aircraft.group.position.copy(this.flight.position);
     this.aircraft.group.quaternion.copy(this.flight.quaternion);
 
@@ -148,6 +152,7 @@ export class Game {
   /* ------------------------------------------------------------- states -- */
   toMenu(silent = false) {
     this.state = 'menu';
+    document.body.classList.remove('combat');
     this.mode = 'free';
     this.controls.enabled = false;
     this.hud.setVisible(false);
@@ -190,6 +195,15 @@ export class Game {
     this.rings.setVisible(mode === 'rings');
     if (mode === 'rings') this.rings.reset();
 
+    const combatMode = mode === 'combat';
+    if (this.combat) {
+      this.combat.setActive(combatMode);
+      if (combatMode) this.combat.reset(this.flight.position);
+    }
+    this.hud.root.classList.toggle('combat', combatMode);
+    document.body.classList.toggle('combat', combatMode);
+    this.controls.touchFire = false;
+
     this.menu.hideAll();
     this.hud.setVisible(true);
     this.hudVisible = true;
@@ -199,13 +213,12 @@ export class Game {
     this.audio.setMuted(!this.settings.sound);
     this.audio.start();
 
-    this.hud.showBanner(
-      mode === 'rings'
+    const banner = mode === 'combat'
+      ? 'Six bandits airborne — hold J or FIRE to shoot'
+      : mode === 'rings'
         ? 'Full throttle — ease back at 55 kt'
-        : 'Full power, rotate at 55 kt',
-      'info',
-      4200
-    );
+        : 'Full power, rotate at 55 kt';
+    this.hud.showBanner(banner, 'info', 4200);
   }
 
   restart() {
@@ -369,6 +382,20 @@ export class Game {
       }
     }
 
+    // Guns, bandits, damage.
+    if (this.mode === 'combat' && this.combat) {
+      const total = this.combat.enemies.length;
+      const ev = this.combat.update(dt, this.flight, { firing: command.firing, time });
+      if (ev.fired) this.rig.addShake(0.05);
+      if (ev.hitsTaken) this.rig.addShake(0.4);
+      if (ev.kills) {
+        this.rig.addShake(0.55);
+        this.hud.showBanner(`Bandit down — ${this.combat.kills} / ${total}`, 'success', 1500);
+      }
+      if (ev.destroyed) this.flight.crash('Shot down');
+      if (ev.won) this.onCombatWin();
+    }
+
     // Camera, audio, HUD.
     this.rig.update(dt, this.flight);
     if (this.flight.stallSeverity > 0.15) this.rig.addShake(this.flight.stallSeverity * dt * 2.2);
@@ -429,6 +456,7 @@ export class Game {
   }
 
   buildMission(f) {
+    if (this.mode === 'combat' && this.combat) return this.combat.mission(fmtTime(this.elapsed));
     if (this.mode !== 'rings') return null;
 
     const total = this.rings.rings.length;
@@ -531,6 +559,27 @@ export class Game {
     });
   }
 
+  onCombatWin() {
+    this.state = 'landed';
+    this.controls.enabled = false;
+    this.audio.playSuccess();
+    document.getElementById('touch-ui').classList.add('hidden');
+
+    const hull = Math.round(this.combat.health);
+    this.menu.showResult({
+      success: true,
+      icon: '★',
+      title: 'Patrol complete',
+      sub: `All six bandits down with ${hull}% of the airframe still attached.`,
+      stats: [
+        { label: 'Flight time', value: fmtTime(this.elapsed) },
+        { label: 'Bandits', value: `${this.combat.kills} / ${this.combat.enemies.length}` },
+        { label: 'Hull', value: `${hull}%` },
+        { label: 'Ammo left', value: String(this.combat.ammo) },
+      ],
+    });
+  }
+
   onCrash() {
     this.state = 'crashed';
     this.controls.enabled = false;
@@ -545,6 +594,9 @@ export class Game {
       { label: 'Impact rate', value: `${Math.round((f.impactSpeed || 0) * FPM)} fpm` },
     ];
     if (this.mode === 'rings') stats.push({ label: 'Gates', value: `${this.rings.passed} / ${this.rings.rings.length}` });
+    if (this.mode === 'combat' && this.combat) {
+      stats.push({ label: 'Bandits down', value: `${this.combat.kills} / ${this.combat.enemies.length}` });
+    }
 
     setTimeout(() => {
       if (this.state !== 'crashed') return;

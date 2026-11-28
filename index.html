@@ -18,6 +18,11 @@
       <!-- Flight instruments (populated by js) -->
       <div id="hud" class="hidden"></div>
 
+      <!-- Combat gunsight: a sibling of #hud, because the HUD rebuilds its own markup -->
+      <div id="crosshair" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><b></b>
+      </div>
+
       <!-- Thumb controls -->
       <div id="touch-ui" class="hidden">
         <div class="touch-top">
@@ -25,6 +30,8 @@
           <button class="touch-btn" data-action="camera" aria-label="Change camera">VIEW</button>
           <button class="touch-btn" data-action="flaps" aria-label="Flaps">FLAP</button>
         </div>
+
+        <button id="fire-btn" class="fire-btn" aria-label="Fire guns">FIRE</button>
 
         <div id="stick-base" aria-label="Control stick">
           <div class="stick-ring"></div>
@@ -96,6 +103,10 @@
               <button id="btn-rings" class="btn">
                 <span class="btn-title">Ring course</span>
                 <span class="btn-desc">Eight gates, one aerodrome landing</span>
+              </button>
+              <button id="btn-combat" class="btn">
+                <span class="btn-title">Combat patrol</span>
+                <span class="btn-desc">Six bandits over the bay — guns, damage, one life</span>
               </button>
               <div class="btn-row">
                 <button id="btn-help" class="btn btn-ghost">How to fly</button>

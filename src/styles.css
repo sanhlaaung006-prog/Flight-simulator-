@@ -1344,3 +1344,56 @@ input[type='range']::-moz-range-thumb {
   transition: transform 0.12s linear;
   transform-origin: 50% 55%;
 }
+
+/* ------------------------------------------------------------------ combat -- */
+#crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  display: none;
+  z-index: 3;
+}
+body.combat #crosshair { display: block; }
+
+#crosshair span {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+}
+#crosshair span:nth-child(1) { left: -27px; top: -1px; width: 15px; height: 2px; }
+#crosshair span:nth-child(2) { left: 12px;  top: -1px; width: 15px; height: 2px; }
+#crosshair span:nth-child(3) { left: -1px; top: -27px; width: 2px; height: 15px; }
+#crosshair span:nth-child(4) { left: -1px; top: 12px;  width: 2px; height: 15px; }
+#crosshair b {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ff5a4a;
+  box-shadow: 0 0 5px rgba(255, 90, 74, 0.9);
+}
+
+.fire-btn {
+  display: none;
+  position: absolute;
+  right: 20px;
+  bottom: 104px;
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 130, 100, 0.8);
+  background: rgba(150, 32, 22, 0.3);
+  color: #ffd9d0;
+  font: 600 13px/1 system-ui, sans-serif;
+  letter-spacing: 0.09em;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fire-btn.pressed { background: rgba(225, 70, 46, 0.55); }
+
+#hud.combat ~ #touch-ui .fire-btn { display: block; }

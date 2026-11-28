@@ -193,6 +193,8 @@ export class Controls {
     holdButton(rudderL, () => (this.touchRudder = -1), () => (this.touchRudder = 0));
     holdButton(rudderR, () => (this.touchRudder = 1), () => (this.touchRudder = 0));
     holdButton(brakeBtn, () => (this.touchBrake = true), () => (this.touchBrake = false));
+    holdButton(document.getElementById('fire-btn'),
+      () => (this.touchFire = true), () => (this.touchFire = false));
 
     // Action buttons in the touch layer.
     document.querySelectorAll('[data-action]').forEach((el) => {
@@ -247,6 +249,7 @@ export class Controls {
       rudder: this.rudder,
       throttle: this.throttle,
       brake: this.brake,
+      firing: Boolean(this.touchFire) || keys.has('KeyJ'),
     };
   }
 
