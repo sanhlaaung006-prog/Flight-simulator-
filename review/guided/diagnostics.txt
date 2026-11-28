@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "/home/runner/work/Flight-simulator-/Flight-simulator-/tools/guide_model.py", line 198, in main
+    return run(args)
+           ^^^^^^^^^
+  File "/home/runner/work/Flight-simulator-/Flight-simulator-/tools/guide_model.py", line 143, in run
+    llm = Llama(model_path=args.model, n_ctx=args.ctx, n_threads=args.threads,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/llama_cpp/llama.py", line 388, in __init__
+    internals.LlamaModel(
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/llama_cpp/_internals.py", line 62, in __init__
+    raise ValueError(f"Failed to load model from file: {path_model}")
+ValueError: Failed to load model from file: /tmp/model.gguf
+
+llama_cpp: 0.3.38
+model: /tmp/model.gguf exists=True size=3993201376 magic=b'GGUF'
