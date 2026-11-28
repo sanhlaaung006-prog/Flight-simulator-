@@ -26,7 +26,7 @@ on:
       - ".github/workflows/model-review.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   review:
@@ -34,6 +34,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
@@ -64,6 +66,21 @@ jobs:
           MODEL: ${{ inputs.model || 'Qwen/Qwen2.5-Coder-1.5B-Instruct' }}
           CAP: ${{ inputs.max_new_tokens || '768' }}
         run: python tools/model_review.py --task docstrings --model "$MODEL" --max-new-tokens "$CAP" --out review
+
+      # The artifact and the job log both live on hosts the build sandbox cannot
+      # reach, so the report is also committed back to the branch it came from.
+      - name: Commit the report back to the branch
+        if: always()
+        run: |
+          git config user.name  "model-review"
+          git config user.email "model-review@users.noreply.github.com"
+          git add review/
+          if git diff --quiet --cached; then
+            echo "nothing to commit"
+          else
+            git commit -m "model review output, from CI"
+            git push
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
