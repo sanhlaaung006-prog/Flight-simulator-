@@ -1,0 +1,74 @@
+name: model review
+
+# Runs a small open-weights coding model over the source on a GitHub-hosted
+# runner. This exists because the machine that builds the app has no GPU and no
+# route to a model hub; a public repo's CI does.
+#
+# It is a smoke test of the whole chain (download -> load -> prompt -> report)
+# and a second pair of eyes on flightModel.js. A 1.5B model is a reviewer of
+# limited judgement: treat its output as leads, and check each `file:line` claim
+# against the source before believing it. For better reviews, dispatch this with
+# a larger model, or use notebooks/kaggle_open_model_review.ipynb on a GPU.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Hugging Face model id
+        default: Qwen/Qwen2.5-Coder-1.5B-Instruct
+      max_new_tokens:
+        description: Output cap per task
+        default: "768"
+  push:
+    branches: ["arena/**"]
+    paths:
+      - "tools/model_review.py"
+      - ".github/workflows/model-review.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install CPU torch
+        run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install transformers
+        run: pip install --quiet "transformers>=4.44" accelerate
+
+      - name: Machine
+        run: |
+          python - <<'PY'
+          import os, torch
+          print("cpus:", os.cpu_count(), "| torch:", torch.__version__, "| threads:", torch.get_num_threads())
+          print("mem GB:", round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9, 1))
+          PY
+
+      - name: Audit the flight model
+        env:
+          MODEL: ${{ inputs.model || 'Qwen/Qwen2.5-Coder-1.5B-Instruct' }}
+          CAP: ${{ inputs.max_new_tokens || '768' }}
+        run: python tools/model_review.py --task audit --model "$MODEL" --max-new-tokens "$CAP" --out review
+
+      - name: JSDoc for the noise helpers
+        env:
+          MODEL: ${{ inputs.model || 'Qwen/Qwen2.5-Coder-1.5B-Instruct' }}
+          CAP: ${{ inputs.max_new_tokens || '768' }}
+        run: python tools/model_review.py --task docstrings --model "$MODEL" --max-new-tokens "$CAP" --out review
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-review
+          path: review/
+          if-no-files-found: warn
