@@ -140,8 +140,21 @@ def run(args: argparse.Namespace) -> int:
     print(f"loading {args.model} ({size/1e9:.2f} GB, ctx {args.ctx}, threads {args.threads})", flush=True)
     if size < 100_000_000:
         raise RuntimeError(f"{args.model} is {size} bytes; that is not a 7B model file")
-    llm = Llama(model_path=args.model, n_ctx=args.ctx, n_threads=args.threads,
-                n_batch=512, verbose=False)
+    # llama.cpp reports *why* a load failed on its C-level stderr, which Python
+    # never sees and the job log would swallow anyway. Redirect fd 2 into a file
+    # for the duration of the load so the reason travels with the artifact.
+    stderr_log = Path(args.out) / "llama_stderr.txt"
+    stderr_log.parent.mkdir(parents=True, exist_ok=True)
+    saved = os.dup(2)
+    with open(stderr_log, "w") as fh:
+        os.dup2(fh.fileno(), 2)
+        try:
+            llm = Llama(model_path=args.model, n_ctx=args.ctx, n_threads=args.threads,
+                        n_batch=512, verbose=True)
+        finally:
+            os.dup2(saved, 2)
+            os.close(saved)
+    print(stderr_log.read_text()[-1500:], flush=True)
 
     pass_a = complete(
         llm,

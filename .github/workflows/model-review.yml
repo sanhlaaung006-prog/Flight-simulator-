@@ -26,7 +26,7 @@ permissions:
   contents: write
 
 env:
-  GGUF_REPO: Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
+  GGUF_REPO: bartowski/Qwen2.5-Coder-7B-Instruct-GGUF
 
 jobs:
   guided:
@@ -52,22 +52,38 @@ jobs:
           python - <<'PY'
           import json, os, urllib.request
           repo = os.environ["GGUF_REPO"]
-          meta = json.load(urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}"))
-          files = [s["rfilename"] for s in meta["siblings"] if s["rfilename"].endswith(".gguf")]
-          picks = [f for f in files if "q4_k_m" in f.lower()] or files
-          print("available:", files)
-          print("chosen:", picks[0])
-          open("/tmp/gguf.txt", "w").write(picks[0])
+          meta = json.load(urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}?blobs=true"))
+          files = [(x["rfilename"], x.get("size")) for x in meta.get("siblings", [])
+                   if x["rfilename"].endswith(".gguf")]
+          if not files:
+              raise SystemExit("no .gguf files in " + repo)
+          single = [(n, sz) for n, sz in files if "0000" not in n] or files
+          picks = [f for f in single if "q4_k_m" in f[0].lower()] or single
+          name, size = picks[0]
+          os.makedirs("review/guided", exist_ok=True)
+          with open("review/guided/manifest.txt", "w") as fh:
+              fh.write(f"repo: {repo}\n")
+              for n, sz in files:
+                  fh.write(f"  {n}  {sz}\n")
+              fh.write(f"\nchosen: {name}\nexpected: {size}\n")
+          open("/tmp/gguf.txt", "w").write(name)
+          open("/tmp/gguf_size.txt", "w").write(str(size or ""))
+          print("chosen:", name, size)
           PY
           FILE=$(cat /tmp/gguf.txt)
           URL="https://huggingface.co/${GGUF_REPO}/resolve/main/${FILE}"
           echo "downloading $URL"
-          # -f matters: without it curl exits 0 on a 404 and leaves an XML error
-          # page on disk, which then fails at model load with a useless message.
           curl -fSL --retry 3 --retry-delay 5 -o /tmp/model.gguf "$URL"
-          ls -lh /tmp/model.gguf
+          ACTUAL=$(stat -c%s /tmp/model.gguf)
+          echo "actual: $ACTUAL" >> review/guided/manifest.txt
           head -c 4 /tmp/model.gguf | grep -q GGUF || {
             echo "not a gguf file:"; head -c 300 /tmp/model.gguf; exit 1; }
+          EXPECTED=$(cat /tmp/gguf_size.txt)
+          if [ -n "$EXPECTED" ] && [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "size mismatch: got $ACTUAL expected $EXPECTED" | tee -a review/guided/manifest.txt
+            exit 1
+          fi
+          ls -lh /tmp/model.gguf
 
       - name: Two passes
         run: >
