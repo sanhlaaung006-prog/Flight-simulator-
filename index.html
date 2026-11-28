@@ -18,6 +18,12 @@
       <!-- Flight instruments (populated by js) -->
       <div id="hud" class="hidden"></div>
 
+      <!-- Shown only on a phone held upright -->
+      <div id="rotate-hint">
+        <div class="rotate-icon">&#8635;</div>
+        <p>Turn the phone sideways to fly</p>
+      </div>
+
       <!-- Combat gunsight: a sibling of #hud, because the HUD rebuilds its own markup -->
       <div id="crosshair" aria-hidden="true">
         <span></span><span></span><span></span><span></span><b></b>

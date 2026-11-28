@@ -1,4 +1,5 @@
 import { Game } from './game/game.js';
+import { initPlatform } from './platform.js';
 
 function hasWebGL() {
   try {
@@ -25,6 +26,12 @@ if (!hasWebGL()) {
     game.init().catch((err) => fail(err));
     // Expose for debugging in the console.
     window.__skyward = game;
+
+    initPlatform({
+      onPause: () => game.onAppPause(),
+      onResume: () => game.onAppResume(),
+      onBack: () => game.onBackButton(),
+    }).then((info) => console.info('[skyward] platform', info));
   } catch (err) {
     fail(err);
   }

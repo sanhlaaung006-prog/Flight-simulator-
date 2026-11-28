@@ -11,6 +11,7 @@ import { Combat } from '../combat/combat.js';
 import { MenuUI, loadSettings, saveSettings } from '../ui/menu.js';
 import { Controls } from '../input/controls.js';
 import { clamp } from '../core/noise.js';
+import { pixelRatioCap } from '../platform.js';
 
 const DEG = Math.PI / 180;
 
@@ -44,7 +45,8 @@ export class Game {
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, this.settings.quality === 'low' ? 1.5 : 2)
+      Math.min(window.devicePixelRatio || 1,
+        this.settings.quality === 'low' ? Math.min(1.5, pixelRatioCap()) : pixelRatioCap())
     );
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -227,6 +229,33 @@ export class Game {
     this.menu.hideAll();
   }
 
+  /* ------------------------------------------------------ native shell -- */
+
+  /** Called when the app leaves the foreground or the tab is hidden. */
+  onAppPause() {
+    if (this.state === 'flying' && !this.paused) this.pause();
+    this.audio?.suspend?.();
+  }
+
+  onAppResume() {
+    this.audio?.resume?.();
+  }
+
+  /**
+   * Android hardware back. Returns true when the game consumed it, false to let
+   * the platform close the app (only from the menu).
+   */
+  onBackButton() {
+    if (this.state === 'menu') return false;
+    if (this.state === 'flying') {
+      if (this.paused) this.toMenu();
+      else this.pause();
+      return true;
+    }
+    this.toMenu();
+    return true;
+  }
+
   pause() {
     if (this.state !== 'flying') return;
     this.state = 'paused';
@@ -297,7 +326,7 @@ export class Game {
     }
     if (key === 'quality') {
       this.renderer.setPixelRatio(
-        Math.min(window.devicePixelRatio || 1, value === 'low' ? 1.5 : 2)
+        Math.min(window.devicePixelRatio || 1, value === 'low' ? Math.min(1.5, pixelRatioCap()) : pixelRatioCap())
       );
       this.onResize();
     }
