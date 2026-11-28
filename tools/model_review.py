@@ -93,6 +93,8 @@ def main() -> int:
     ap.add_argument("--model", default="Qwen/Qwen2.5-Coder-1.5B-Instruct")
     ap.add_argument("--question", default=None)
     ap.add_argument("--max-new-tokens", type=int, default=768)
+    ap.add_argument("--dtype", choices=["float32", "bfloat16"], default="float32",
+                    help="float32 for sub-2B models; bfloat16 for 3B+ to fit CI RAM")
     ap.add_argument("--out", default="review")
     ap.add_argument("--root", default=".")
     args = ap.parse_args()
@@ -107,7 +109,8 @@ def main() -> int:
     print(f"torch {torch.__version__} | threads {torch.get_num_threads()}", flush=True)
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.float32)
+    dtype = {"float32": torch.float32, "bfloat16": torch.bfloat16}[args.dtype]
+    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype)
     model.eval()
     print(f"loaded {args.model}", flush=True)
 

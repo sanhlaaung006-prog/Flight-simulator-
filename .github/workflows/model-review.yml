@@ -4,28 +4,22 @@ name: model review
 # This exists because the machine that builds the app has no GPU and no route to
 # a model hub; a public repo's CI does.
 #
-# The tasks are independent, so they run as a matrix: one runner per task, in
-# parallel. A single publisher job collects the artifacts and commits them once,
-# which keeps three concurrent runners from racing each other on the branch.
+# Two models audit the same file in parallel, then panel_judge.py clusters their
+# citations. Their errors are independent, so a line both of them point at is
+# worth a human's time and a line only one points at usually is not. The judge
+# needs no model: it is regex and a table.
 #
-# A 1.5B model is a reviewer of limited judgement: treat its output as leads, and
-# check each `file:line` claim against the source before believing it. For better
-# reviews, dispatch with a larger model, or use
-# notebooks/kaggle_open_model_review.ipynb on a GPU.
+# These are small models. Treat the output as leads, never as findings, and check
+# every `file:line` against the source before believing it. For a reader with real
+# judgement, use notebooks/kaggle_open_model_review.ipynb on a GPU.
 
 on:
   workflow_dispatch:
-    inputs:
-      model:
-        description: Hugging Face model id
-        default: Qwen/Qwen2.5-Coder-1.5B-Instruct
-      max_new_tokens:
-        description: Output cap per task
-        default: "768"
   push:
     branches: ["arena/**"]
     paths:
       - "tools/model_review.py"
+      - "tools/panel_judge.py"
       - ".github/workflows/model-review.yml"
 
 permissions:
@@ -34,13 +28,25 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        task: [audit, docstrings, tests]
-    name: ${{ matrix.task }}
+        include:
+          - label: qwen15-audit
+            model: Qwen/Qwen2.5-Coder-1.5B-Instruct
+            task: audit
+            dtype: float32
+          - label: qwen3b-audit
+            model: Qwen/Qwen2.5-Coder-3B-Instruct
+            task: audit
+            dtype: bfloat16
+          - label: qwen15-tests
+            model: Qwen/Qwen2.5-Coder-1.5B-Instruct
+            task: tests
+            dtype: float32
+    name: ${{ matrix.label }}
     steps:
       - uses: actions/checkout@v4
 
@@ -61,17 +67,22 @@ jobs:
           print("cpus:", os.cpu_count(), "| torch:", torch.__version__, "| threads:", torch.get_num_threads())
           PY
 
-      - name: Run ${{ matrix.task }}
+      - name: Run ${{ matrix.label }}
         env:
-          MODEL: ${{ inputs.model || 'Qwen/Qwen2.5-Coder-1.5B-Instruct' }}
-          CAP: ${{ inputs.max_new_tokens || '768' }}
-        run: python tools/model_review.py --task "${{ matrix.task }}" --model "$MODEL" --max-new-tokens "$CAP" --out "review-${{ matrix.task }}"
+          CAP: "640"
+        run: >
+          python tools/model_review.py
+          --task "${{ matrix.task }}"
+          --model "${{ matrix.model }}"
+          --dtype "${{ matrix.dtype }}"
+          --max-new-tokens "$CAP"
+          --out "review-${{ matrix.label }}"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: review-${{ matrix.task }}
-          path: review-${{ matrix.task }}/
+          name: review-${{ matrix.label }}
+          path: review-${{ matrix.label }}/
           if-no-files-found: warn
 
   publish:
@@ -87,13 +98,20 @@ jobs:
         with:
           pattern: review-*
           path: review
-          merge-multiple: true
+
+      - name: Cluster the citations
+        run: |
+          ls -R review | head -40
+          python3 tools/panel_judge.py \
+            --target flightModel.js \
+            review/review-qwen15-audit/audit.md \
+            review/review-qwen3b-audit/audit.md \
+            --out review/panel.md || echo "judge had nothing to do"
 
       # Artifacts and job logs are served from hosts the build sandbox cannot
-      # reach, so the report is also committed back to the branch it came from.
+      # reach, so the report is committed back to the branch it came from.
       - name: Commit the report back to the branch
         run: |
-          ls -la review/ || true
           git config user.name  "model-review"
           git config user.email "model-review@users.noreply.github.com"
           git add review/
