@@ -1,24 +1,23 @@
-name: model review
+name: guided 7B review
 
-# Runs small open-weights coding models over the source on GitHub-hosted runners.
-# This exists because the machine that builds the app has no GPU and no route to
-# a model hub; a public repo's CI does.
+# Drives a 7B-class model over the flight model on a GitHub-hosted runner, in two
+# passes: propose, then audit its own claims against the listing. The guidance is
+# in the prompt — the codebase's invariants, the claims already checked and found
+# false, and a rule that a defect must be quotable from the listing.
 #
-# Two models audit the same file in parallel, then panel_judge.py clusters their
-# citations. Their errors are independent, so a line both of them point at is
-# worth a human's time and a line only one points at usually is not. The judge
-# needs no model: it is regex and a table.
+# A 7B in half precision is 15 GB and a runner has 16 GB, so this is a 4-bit GGUF
+# through llama.cpp. CPU-only, four threads: expect a slow, deliberate reader, not
+# a fast one.
 #
-# These are small models. Treat the output as leads, never as findings, and check
-# every `file:line` against the source before believing it. For a reader with real
-# judgement, use notebooks/kaggle_open_model_review.ipynb on a GPU.
+# It is still a 7B. The second pass is what makes the output readable — claims that
+# cannot be re-quoted are dropped before a human sees them.
 
 on:
   workflow_dispatch:
   push:
     branches: ["arena/**"]
     paths:
-      - "tools/model_review.py"
+      - "tools/guide_model.py"
       - "tools/panel_judge.py"
       - "tools/review_ledger.json"
       - ".github/workflows/model-review.yml"
@@ -26,28 +25,13 @@ on:
 permissions:
   contents: write
 
+env:
+  GGUF_REPO: Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
+
 jobs:
-  review:
+  guided:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        include:
-          - label: qwen15-audit
-            model: Qwen/Qwen2.5-Coder-1.5B-Instruct
-            task: audit
-            dtype: float32
-          - label: qwen3b-audit
-            model: Qwen/Qwen2.5-Coder-3B-Instruct
-            task: audit
-            dtype: bfloat16
-          - label: qwen15-tests
-            model: Qwen/Qwen2.5-Coder-1.5B-Instruct
-            task: tests
-            dtype: float32
-    name: ${{ matrix.label }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -55,39 +39,49 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install CPU torch
-        run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Install llama.cpp bindings
+        run: |
+          pip install --quiet --only-binary :all: llama-cpp-python \
+            --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
+            || pip install --quiet llama-cpp-python
+          python -c "import llama_cpp; print('llama_cpp', llama_cpp.__version__)"
 
-      - name: Install transformers
-        run: pip install --quiet "transformers>=4.44" accelerate
-
-      - name: Machine
+      - name: Fetch the quantised weights
         run: |
           python - <<'PY'
-          import os, torch
-          print("cpus:", os.cpu_count(), "| torch:", torch.__version__, "| threads:", torch.get_num_threads())
+          import json, os, urllib.request
+          repo = os.environ["GGUF_REPO"]
+          meta = json.load(urllib.request.urlopen(f"https://huggingface.co/api/models/{repo}"))
+          files = [s["rfilename"] for s in meta["siblings"] if s["rfilename"].endswith(".gguf")]
+          picks = [f for f in files if "q4_k_m" in f.lower()] or files
+          print("available:", files)
+          print("chosen:", picks[0])
+          open("/tmp/gguf.txt", "w").write(picks[0])
           PY
+          FILE=$(cat /tmp/gguf.txt)
+          echo "downloading $FILE"
+          curl -sSL --retry 3 -o /tmp/model.gguf \
+            "https://huggingface.co/${GGUF_REPO}/resolve/main/${FILE}"
+          ls -lh /tmp/model.gguf
 
-      - name: Run ${{ matrix.label }}
-        env:
-          CAP: "640"
+      - name: Two passes
         run: >
-          python tools/model_review.py
-          --task "${{ matrix.task }}"
-          --model "${{ matrix.model }}"
-          --dtype "${{ matrix.dtype }}"
-          --max-new-tokens "$CAP"
-          --out "review-${{ matrix.label }}"
+          python tools/guide_model.py
+          --model /tmp/model.gguf
+          --threads 4
+          --ctx 16384
+          --max-tokens 700
+          --out review/guided
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: review-${{ matrix.label }}
-          path: review-${{ matrix.label }}/
+          name: guided
+          path: review/guided/
           if-no-files-found: warn
 
   publish:
-    needs: review
+    needs: guided
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -97,17 +91,16 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          pattern: review-*
+          pattern: guided
           path: review
 
-      - name: Cluster the citations
+      - name: Attach the ledger verdicts
         run: |
-          ls -R review | head -40
+          ls -R review || true
           python3 tools/panel_judge.py \
             --target flightModel.js \
-            review/review-qwen15-audit/audit.md \
-            review/review-qwen3b-audit/audit.md \
             --ledger tools/review_ledger.json \
+            review/guided/audit.md \
             --out review/panel.md || echo "judge had nothing to do"
 
       # Artifacts and job logs are served from hosts the build sandbox cannot
@@ -120,6 +113,6 @@ jobs:
           if git diff --quiet --cached; then
             echo "nothing to commit"
           else
-            git commit -m "model review output, from CI"
+            git commit -m "guided model review, from CI"
             git push
           fi
