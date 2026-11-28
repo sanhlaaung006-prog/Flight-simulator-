@@ -1,0 +1,11 @@
+{
+  "200": "false: line 200 is `cl0 = CL0_BASE + flap.cl`; the quoted code is 213, inside the existing stall branch",
+  "205": "false: 205 is `if (a > ALPHA_STALL)`, the stall branch itself",
+  "217": "false: the line is 216; the `speed > 8` term stops a parked aircraft being flagged stalled",
+  "220": "false: the line is 219; the post-stall drag rise is deliberate and matches the lift droop",
+  "225": "false: 225 is a comment; the code is 228-230, and 'use a lookup table' is tuning, not a defect",
+  "234": "false: the line is 233; alpha and beta are already zeroed below 0.6 m/s, so removing it changes nothing",
+  "247": "false: rawLift is clamped to the +/-g limits on the very next line",
+  "252": "false: 252 is a comment",
+  "257": "false: the side-force term damps sideslip by design"
+}

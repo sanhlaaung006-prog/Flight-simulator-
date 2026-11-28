@@ -20,6 +20,7 @@ on:
     paths:
       - "tools/model_review.py"
       - "tools/panel_judge.py"
+      - "tools/review_ledger.json"
       - ".github/workflows/model-review.yml"
 
 permissions:
@@ -106,6 +107,7 @@ jobs:
             --target flightModel.js \
             review/review-qwen15-audit/audit.md \
             review/review-qwen3b-audit/audit.md \
+            --ledger tools/review_ledger.json \
             --out review/panel.md || echo "judge had nothing to do"
 
       # Artifacts and job logs are served from hosts the build sandbox cannot
