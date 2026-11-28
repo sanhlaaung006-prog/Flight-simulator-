@@ -185,6 +185,7 @@ export class Game {
     this.aircraft.group.position.copy(this.flight.position);
     this.aircraft.group.quaternion.copy(this.flight.quaternion);
     this.rig.setMode('chase');
+    this.rig.snap();
 
     this.rings.setVisible(mode === 'rings');
     if (mode === 'rings') this.rings.reset();
@@ -454,12 +455,7 @@ export class Game {
     if (!this.aircraft) return;
     this.aircraft.group.position.copy(this.flight.position);
     this.aircraft.group.quaternion.copy(this.flight.quaternion);
-    animateAircraft(
-      this.aircraft,
-      this.flight,
-      dt,
-      this.state === 'flying' ? this.rig.mode : 'chase'
-    );
+    animateAircraft(this.aircraft, this.flight, dt, this.rig.mode);
 
     // Nav lights blink slowly; strobe flashes.
     const t = this.clock.elapsedTime;

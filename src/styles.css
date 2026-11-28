@@ -821,7 +821,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .gauge {
-  width: clamp(104px, 11vw, 148px);
+  width: clamp(96px, 9.6vw, 126px);
   filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.45));
 }
 
@@ -836,7 +836,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .attitude {
-  width: clamp(132px, 15vw, 208px);
+  width: clamp(118px, 12.4vw, 166px);
   filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.5));
 }
 
@@ -888,8 +888,8 @@ input[type='range']::-moz-range-thumb {
 
 .throttle-bar {
   position: relative;
-  width: 10px;
-  height: 92px;
+  width: 12px;
+  height: 104px;
   border-radius: 6px;
   background: rgba(10, 16, 24, 0.6);
   border: 1px solid var(--line);
@@ -911,12 +911,12 @@ input[type='range']::-moz-range-thumb {
 
 .vsi {
   position: relative;
-  width: 46px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4));
+  width: clamp(38px, 4vw, 46px);
+  padding: 4px 2px;
+  border-radius: 14px;
+  background: rgba(10, 16, 24, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45));
 }
 
 .vsi-svg {
@@ -925,9 +925,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 .vsi-readout {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-dim);
+  display: none;
 }
 
 .banner {
@@ -1043,6 +1041,11 @@ input[type='range']::-moz-range-thumb {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
+.stick-cross {
+  position: absolute;
+  inset: 0;
+}
+
 .stick-cross::before,
 .stick-cross::after {
   content: '';
@@ -1138,6 +1141,13 @@ input[type='range']::-moz-range-thumb {
   bottom: max(18px, env(safe-area-inset-bottom));
   display: flex;
   gap: 8px;
+}
+
+#rudder-pad button svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  margin: 0 auto;
 }
 
 #rudder-pad button,
@@ -1301,8 +1311,8 @@ input[type='range']::-moz-range-thumb {
 /* Short landscape phones: give the gauges more room by shrinking them. */
 @media (max-height: 460px) and (orientation: landscape) {
   .hud-instruments {
-    top: 56px;
-    transform: translateX(-50%) scale(0.5);
+    top: 58px;
+    transform: translateX(-50%) scale(0.66);
   }
 
   .compass {

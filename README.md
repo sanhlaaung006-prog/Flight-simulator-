@@ -15,6 +15,22 @@ npm run build    # production bundle in dist/
 
 ---
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Main menu](screenshots/01-menu.png) | ![Rotation on runway 18](screenshots/02-takeoff.png) |
+| **Main menu** — live 3D orbit behind the panel | **Rotation** — 57 kt on runway 18, mountains ahead |
+| ![En route](screenshots/03-enroute.png) | ![Ring course](screenshots/04-gates.png) |
+| **En route** — 109 kt in a bank over the valley | **Ring course** — gate 2 ahead, guidance beam |
+| ![Nose cam](screenshots/05-nosecam.png) | ![Mobile](screenshots/06-mobile.png) |
+| **Nose cam** — pilot's-eye view | **Mobile** — thumb stick, throttle lever, rudder, brakes |
+
+Captured in headless Chromium with SwiftShader (software WebGL), so antialiasing and
+frame timing are worse than on real hardware.
+
+---
+
 ## Flying it
 
 You start parked at the south end of runway 18 facing north.

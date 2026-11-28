@@ -135,7 +135,7 @@ export function createAircraft() {
   const prop = new THREE.Group();
   prop.position.set(0, 0.02, -4.12);
   body.add(prop);
-  const bladeGeo = new THREE.BoxGeometry(0.13, 2.5, 0.045);
+  const bladeGeo = new THREE.BoxGeometry(0.12, 1.9, 0.04);
   bladeGeo.translate(0, 0, 0);
   const b1 = new THREE.Mesh(bladeGeo, DARK);
   const b2 = new THREE.Mesh(bladeGeo, DARK);
@@ -145,7 +145,7 @@ export function createAircraft() {
   prop.add(b1, b2);
 
   const propDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(1.26, 24),
+    new THREE.CircleGeometry(0.98, 24),
     new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
   );
   propDisc.position.set(0, 0.02, -4.13);
@@ -315,7 +315,7 @@ export function animateAircraft(model, flight, dt, viewMode) {
   parts.prop.rotation.z += dt * spin;
   parts.propDisc.material.opacity = Math.max(0, (flight.rpm - 0.25) * 0.5);
 
-  // The airframe stays visible in every view — the cockpit camera sits just
-  // above the canopy so the cowling and propeller frame the horizon.
-  parts.body.visible = true;
+  // The nose cam has no interior modelled, so hide the airframe for that view
+  // rather than clipping the camera through the fuselage.
+  parts.body.visible = viewMode !== 'cockpit';
 }

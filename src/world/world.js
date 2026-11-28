@@ -31,12 +31,12 @@ export function createWorld(scene, quality = 'high') {
 
   // Fog colour is tuned to match the sky's horizon haze so the far edge of the
   // terrain dissolves into the sky instead of ending on a hard line.
-  scene.fog = new THREE.Fog(0xc3d7e7, 2200, 6800);
+  scene.fog = new THREE.Fog(0x9fbcd6, 3500, 11000);
 
   const sky = createSky(SUN_DIR);
   scene.add(sky);
 
-  const terrain = createTerrain(isLow ? 150 : 240);
+  const terrain = createTerrain(isLow ? 170 : 280);
   scene.add(terrain);
 
   const water = createWater();
@@ -75,9 +75,9 @@ export function createWorld(scene, quality = 'high') {
 /* ------------------------------------------------------------------ sky --- */
 function createSky(sunDir) {
   const uniforms = {
-    topColor: { value: new THREE.Color(0x2f6fc4) },
-    midColor: { value: new THREE.Color(0x7fb2e5) },
-    bottomColor: { value: new THREE.Color(0xd6e6f2) },
+    topColor: { value: new THREE.Color(0x1d5aa8) },
+    midColor: { value: new THREE.Color(0x5f9bd6) },
+    bottomColor: { value: new THREE.Color(0xa6c6e2) },
     sunDir: { value: sunDir.clone() },
     sunColor: { value: new THREE.Color(0xfff4d6) },
   };
@@ -111,7 +111,7 @@ function createSky(sunDir) {
         col = mix(col, topColor, smoothstep(0.18, 0.85, h));
 
         // Horizon haze
-        col = mix(col, vec3(0.765, 0.843, 0.906), pow(1.0 - clamp(h, 0.0, 1.0), 9.0) * 0.7);
+        col = mix(col, vec3(0.62, 0.74, 0.85), pow(1.0 - clamp(h, 0.0, 1.0), 10.0) * 0.55);
 
         float sd = max(dot(dir, normalize(sunDir)), 0.0);
         col += sunColor * pow(sd, 1800.0) * 12.0;  // sun disc
@@ -119,9 +119,14 @@ function createSky(sunDir) {
         col += sunColor * pow(sd, 4.0) * 0.06;     // wide glow
 
         // Below the horizon fades into haze so the dome never shows a hard edge.
-        col = mix(vec3(0.765, 0.843, 0.906), col, smoothstep(-0.10, 0.03, dir.y));
+        col = mix(vec3(0.60, 0.72, 0.83), col, smoothstep(-0.10, 0.03, dir.y));
 
         gl_FragColor = vec4(col, 1.0);
+
+        // ShaderMaterial bypasses the renderer's output pipeline, so run the
+        // colour through the same tone map + sRGB encode as every other material.
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -378,9 +383,9 @@ function createForest(count, isLow) {
   const geo = new THREE.ConeGeometry(1, 1, 6, 1);
   geo.translate(0, 0.5, 0);
 
-  const matA = new THREE.MeshStandardMaterial({ color: 0x2f5c33, roughness: 0.95, flatShading: true });
-  const matB = new THREE.MeshStandardMaterial({ color: 0x3f7040, roughness: 0.95, flatShading: true });
-  const matC = new THREE.MeshStandardMaterial({ color: 0x27492c, roughness: 0.95, flatShading: true });
+  const matA = new THREE.MeshStandardMaterial({ color: 0x2b4a2e, roughness: 0.95, flatShading: true });
+  const matB = new THREE.MeshStandardMaterial({ color: 0x34563a, roughness: 0.95, flatShading: true });
+  const matC = new THREE.MeshStandardMaterial({ color: 0x223c26, roughness: 0.95, flatShading: true });
 
   const meshes = [
     new THREE.InstancedMesh(geo, matA, count),
@@ -420,7 +425,7 @@ function createForest(count, isLow) {
     const bucket = Math.random() < 0.5 ? 0 : Math.random() < 0.6 ? 1 : 2;
     if (counters[bucket] >= meshes[bucket].count) continue;
 
-    const height = isLow ? 7 + Math.random() * 7 : 6 + Math.random() * 11;
+    const height = isLow ? 6 + Math.random() * 6 : 5 + Math.random() * 9;
     const width = height * (0.24 + Math.random() * 0.1);
     dummy.position.set(x, h - 0.6, z);
     dummy.rotation.set(0, Math.random() * Math.PI * 2, 0);
@@ -460,6 +465,16 @@ function cloudTexture() {
     g.fill();
   }
 
+  // Fade the whole sprite to zero at the texture border so no square shows.
+  g.globalCompositeOperation = 'destination-in';
+  const fade = g.createRadialGradient(size / 2, size / 2, size * 0.16, size / 2, size / 2, size * 0.5);
+  fade.addColorStop(0, 'rgba(255,255,255,1)');
+  fade.addColorStop(0.7, 'rgba(255,255,255,0.85)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, size, size);
+  g.globalCompositeOperation = 'source-over';
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -472,7 +487,7 @@ function createClouds(count) {
   const mat = new THREE.SpriteMaterial({
     map: tex,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.6,
     depthWrite: false,
     fog: true,
   });
@@ -480,14 +495,14 @@ function createClouds(count) {
   for (let i = 0; i < count; i++) {
     const sprite = new THREE.Sprite(mat);
     const angle = Math.random() * Math.PI * 2;
-    const radius = 1200 + Math.random() * 3800;
+    const radius = 2200 + Math.random() * 6500;
     sprite.position.set(
       Math.cos(angle) * radius,
-      620 + Math.random() * 1500,
+      900 + Math.random() * 1700,
       Math.sin(angle) * radius
     );
-    const s = 420 + Math.random() * 1100;
-    sprite.scale.set(s, s * (0.45 + Math.random() * 0.25), 1);
+    const s = 500 + Math.random() * 1200;
+    sprite.scale.set(s, s * (0.42 + Math.random() * 0.22), 1);
     group.add(sprite);
   }
   return group;

@@ -42,7 +42,7 @@ export class RingCourse {
     this.points = points;
 
     const ringGeo = new THREE.TorusGeometry(RING_RADIUS, 1.35, 8, 44);
-    const glowGeo = new THREE.TorusGeometry(RING_RADIUS, 3.4, 6, 44);
+    const glowGeo = new THREE.TorusGeometry(RING_RADIUS, 2.0, 6, 44);
 
     for (let i = 0; i < points.length; i++) {
       const group = new THREE.Group();
@@ -67,9 +67,10 @@ export class RingCourse {
         new THREE.MeshBasicMaterial({
           color: 0x5fd5ff,
           transparent: true,
-          opacity: 0.16,
+          opacity: 0.12,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          fog: false,
         })
       );
       group.add(glow);
@@ -98,14 +99,15 @@ export class RingCourse {
     }
 
     // Guidance beam above the active gate.
-    const beamGeo = new THREE.CylinderGeometry(3.5, 3.5, 620, 8, 1, true);
+    const beamGeo = new THREE.CylinderGeometry(2.2, 2.2, 260, 8, 1, true);
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0x7fe3ff,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.07,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
+      fog: false,
     });
     this._beam = new THREE.Mesh(beamGeo, beamMat);
     this.group.visible = false;
@@ -123,7 +125,7 @@ export class RingCourse {
       r.material.emissiveIntensity = 0.9;
       r.group.visible = true;
       r.group.scale.setScalar(1);
-      r.glow.material.opacity = 0.16;
+      r.glow.material.opacity = 0.12;
     }
     this.group.visible = true;
     this.updateBeam();
@@ -142,7 +144,7 @@ export class RingCourse {
     }
     this._beam.visible = true;
     this._beam.position.copy(ring.center);
-    this._beam.position.y += 260;
+    this._beam.position.y += 110;
   }
 
   /**
@@ -155,7 +157,7 @@ export class RingCourse {
       const pulse = 1 + Math.sin(time * 2.4) * 0.02;
       active.group.scale.setScalar(pulse);
       active.material.emissiveIntensity = 1.5 + Math.sin(time * 3.2) * 0.5;
-      active.glow.material.opacity = 0.24 + Math.sin(time * 3.2) * 0.08;
+      active.glow.material.opacity = 0.18 + Math.sin(time * 3.2) * 0.06;
     }
 
     let passedIndex = -1;

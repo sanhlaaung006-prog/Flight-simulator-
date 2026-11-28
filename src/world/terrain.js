@@ -1,6 +1,6 @@
 import { fbm, ridged, smoothstep, mix, clamp } from '../core/noise.js';
 
-export const WORLD_SIZE = 12000;     // metres, square
+export const WORLD_SIZE = 18000;     // metres, square
 export const WATER_LEVEL = 0;
 export const RUNWAY_ELEVATION = 62;  // metres above sea level
 export const RUNWAY_LENGTH = 1300;
@@ -77,42 +77,49 @@ export function onRunway(x, z, margin = 0) {
   return Math.abs(x) < RUNWAY_WIDTH / 2 + margin && Math.abs(z) < RUNWAY_LENGTH / 2 + margin;
 }
 
-/** Terrain colour for a vertex, as linear-ish sRGB triples. */
+/**
+ * Terrain colour for a vertex. Authored in sRGB and converted to linear here —
+ * vertex colours are consumed as linear values, so authoring them directly as
+ * linear made every surface wash out.
+ */
+const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+
 export function terrainColor(x, z, height, slope, out) {
-  const rock = 0.62;
-  const snowLine = 780;
-  // Grass tint varies with a slow noise so the ground is not a flat plane of green.
-  const tint = fbm(x * 0.0016 + 31, z * 0.0016 - 12, 2) * 0.5 + 0.5;
+  const rockSlope = 0.55;
+  const snowLine = 900;
+  const tint = fbm(x * 0.0016 + 31, z * 0.0016 - 12, 2) * 0.5 + 0.5;      // 0..1 patchiness
+  const patch = fbm(x * 0.006 - 4, z * 0.006 + 8, 2) * 0.5 + 0.5;        // finer mottling
 
   let r, g, b;
   if (height < 2.5) {
-    // wet sand / shoreline
+    // Wet sand at the waterline.
     const t = clamp((height + 4) / 8, 0, 1);
-    r = mix(0.42, 0.60, t);
-    g = mix(0.39, 0.55, t);
-    b = mix(0.31, 0.42, t);
-  } else if (slope > rock) {
-    // exposed rock faces
-    const t = clamp((height - 200) / 600, 0, 1);
-    r = mix(0.40, 0.52, t);
-    g = mix(0.38, 0.50, t);
-    b = mix(0.35, 0.47, t);
-  } else if (height > snowLine && slope < 0.55) {
-    const t = smoothstep(snowLine, snowLine + 190, height);
-    r = mix(0.46, 0.93, t);
-    g = mix(0.47, 0.95, t);
-    b = mix(0.42, 0.97, t);
+    r = mix(0.62, 0.74, t);
+    g = mix(0.57, 0.69, t);
+    b = mix(0.44, 0.55, t);
+  } else if (slope > rockSlope) {
+    // Exposed rock on steep faces — mottled so big slopes are not flat slabs.
+    const t = clamp((height - 150) / 700, 0, 1);
+    const v = 0.82 + tint * 0.24 + (patch - 0.5) * 0.16;
+    r = mix(0.36, 0.46, t) * v;
+    g = mix(0.34, 0.45, t) * v;
+    b = mix(0.32, 0.44, t) * v;
+  } else if (height > snowLine && slope < 0.5) {
+    const t = smoothstep(snowLine, snowLine + 180, height);
+    r = mix(0.44, 0.95, t);
+    g = mix(0.44, 0.96, t);
+    b = mix(0.40, 0.99, t);
   } else {
-    // grassland, drier at altitude
-    const dry = clamp((height - 120) / 520, 0, 1);
-    const gr = 0.30 + tint * 0.10;
-    r = mix(gr * 0.92, 0.44, dry);
-    g = mix(gr + 0.14, 0.41, dry);
-    b = mix(gr * 0.72, 0.27, dry);
+    // Grassland, drying out with altitude.
+    const dry = clamp((height - 120) / 560, 0, 1);
+    const base = 0.88 + tint * 0.18 + (patch - 0.5) * 0.10;
+    r = mix(0.26 * base, 0.47, dry);
+    g = mix(0.34 * base, 0.43, dry);
+    b = mix(0.17 * base, 0.28, dry);
   }
 
-  out[0] = r;
-  out[1] = g;
-  out[2] = b;
+  out[0] = srgbToLinear(clamp(r, 0, 1));
+  out[1] = srgbToLinear(clamp(g, 0, 1));
+  out[2] = srgbToLinear(clamp(b, 0, 1));
   return out;
 }

@@ -85,13 +85,13 @@ export class HUD {
     });
     instruments.appendChild(this.altimeter.wrap);
 
+    this.vsi = this.buildVSI();
+    instruments.appendChild(this.vsi.wrap);
+
     this.root.appendChild(instruments);
 
     // ---- bottom strip ----
     const bottom = el('div', 'hud-bottom');
-    this.vsi = this.buildVSI();
-    bottom.appendChild(this.vsi.wrap);
-
     this.status = el('div', 'status-strip');
     this.status.innerHTML = `
       <div class="stat"><span class="stat-label">THR</span><span class="stat-value" id="stat-throttle">0%</span></div>
@@ -206,7 +206,10 @@ export class HUD {
           'stroke-width': major ? 2 : 1,
         })
       );
-      if (major) {
+      // Skip labels in the top and bottom wedges so they never collide with
+      // the gauge caption or the digital readout.
+      const labelFits = Math.abs(a) > 20 && Math.abs(a) < 102;
+      if (major && labelFits) {
         const [tx, ty] = polar(cx, cy, r - 26, a);
         const t = svg('text', {
           x: tx, y: ty + 4,
@@ -285,8 +288,8 @@ export class HUD {
     const rot = svg('g');
 
     // Sky and ground halves.
-    rot.appendChild(svg('rect', { x: -260, y: -420, width: 520, height: 420, fill: '#3d78b8' }));
-    rot.appendChild(svg('rect', { x: -260, y: 0, width: 520, height: 420, fill: '#7a5c3c' }));
+    rot.appendChild(svg('rect', { x: -260, y: -420, width: 520, height: 420, fill: '#2b5c7e' }));
+    rot.appendChild(svg('rect', { x: -260, y: 0, width: 520, height: 420, fill: '#57452f' }));
     rot.appendChild(svg('line', { x1: -260, y1: 0, x2: 260, y2: 0, stroke: '#ffffff', 'stroke-width': 2 }));
 
     // Pitch ladder.
@@ -345,19 +348,38 @@ export class HUD {
   }
 
   buildVSI() {
+    // A slim vertical speed tape, styled like the glass instruments.
     const wrap = el('div', 'vsi');
-    const s = svg('svg', { viewBox: '0 0 70 160', class: 'vsi-svg' });
-    s.appendChild(svg('rect', { x: 22, y: 8, width: 12, height: 144, rx: 6, fill: 'rgba(10,16,24,0.55)', stroke: 'rgba(255,255,255,0.18)' }));
-    s.appendChild(svg('line', { x1: 20, y1: 80, x2: 36, y2: 80, stroke: 'rgba(255,255,255,0.5)' }));
-    const marker = svg('rect', { x: 19, y: 76, width: 18, height: 8, rx: 3, fill: '#7ee0b0' });
+    const s = svg('svg', { viewBox: '0 0 44 116', class: 'vsi-svg' });
+    const cx = 22;
+    const top = 14;
+    const bottom = 92;
+    const mid = (top + bottom) / 2;
+
+    s.appendChild(svg('line', { x1: cx, y1: top, x2: cx, y2: bottom, stroke: 'rgba(255,255,255,0.18)', 'stroke-width': 3, 'stroke-linecap': 'round' }));
+    s.appendChild(svg('line', { x1: cx - 7, y1: mid, x2: cx + 7, y2: mid, stroke: 'rgba(255,255,255,0.5)', 'stroke-width': 1.2 }));
+
+    for (const f of [0.25, 0.75]) {
+      const y = top + (bottom - top) * f;
+      s.appendChild(svg('line', { x1: cx - 4, y1: y, x2: cx + 4, y2: y, stroke: 'rgba(255,255,255,0.28)', 'stroke-width': 1 }));
+    }
+
+    const marker = svg('rect', { x: cx - 9, y: mid - 4, width: 18, height: 9, rx: 3, fill: '#7ee0b0' });
     s.appendChild(marker);
-    const label = svg('text', { x: 35, y: 158, 'text-anchor': 'middle', fill: 'rgba(255,255,255,0.6)', 'font-size': 9, 'font-family': 'inherit' });
+
+    const up = svg('text', { x: cx, y: 9, 'text-anchor': 'middle', fill: 'rgba(255,255,255,0.45)', 'font-size': 7, 'font-family': 'inherit' });
+    up.textContent = '+2';
+    s.appendChild(up);
+    const dn = svg('text', { x: cx, y: 107, 'text-anchor': 'middle', fill: 'rgba(255,255,255,0.45)', 'font-size': 7, 'font-family': 'inherit' });
+    dn.textContent = '-2';
+    s.appendChild(dn);
+
+    const label = svg('text', { x: cx, y: 113, 'text-anchor': 'middle', fill: 'rgba(160,200,240,0.75)', 'font-size': 7, 'letter-spacing': '1', 'font-family': 'inherit' });
     label.textContent = 'VSI';
     s.appendChild(label);
-    const readout = el('div', 'vsi-readout', '0');
+
     wrap.appendChild(s);
-    wrap.appendChild(readout);
-    return { wrap, marker, readout };
+    return { wrap, marker, mid, top, bottom };
   }
 
   /* --------------------------------------------------------------- frame -- */
@@ -391,10 +413,10 @@ export class HUD {
     this.compass.inner.setAttribute('transform', `translate(${width / 2 - heading * pxPerDeg}, 0)`);
     this.compass.readout.textContent = String(Math.round(heading) % 360).padStart(3, '0') + '°';
 
-    // VSI: map +-2000 fpm to +-64 px.
-    const vsiY = 80 - clamp(vsiFpm / 2000, -1, 1) * 64;
-    this.vsi.marker.setAttribute('y', vsiY - 4);
-    this.vsi.readout.textContent = `${vsiFpm > 0 ? '+' : ''}${Math.round(vsiFpm / 10) * 10}`;
+    // VSI: map +-2000 fpm onto the tape.
+    const { top, bottom } = this.vsi;
+    const vsiY = (top + bottom) / 2 - clamp(vsiFpm / 2000, -1, 1) * ((bottom - top) / 2);
+    this.vsi.marker.setAttribute('y', vsiY - 4.5);
 
     // Status strip.
     this.statThrottle.textContent = `${Math.round(t.throttle * 100)}%`;

@@ -21,7 +21,7 @@
       <!-- Thumb controls -->
       <div id="touch-ui" class="hidden">
         <div class="touch-top">
-          <button class="touch-btn" data-action="pause" aria-label="Pause">❚❚</button>
+          <button class="touch-btn" data-action="pause" aria-label="Pause">II</button>
           <button class="touch-btn" data-action="camera" aria-label="Change camera">VIEW</button>
           <button class="touch-btn" data-action="flaps" aria-label="Flaps">FLAP</button>
         </div>
@@ -41,8 +41,12 @@
         </div>
 
         <div id="rudder-pad">
-          <button id="rudder-left" aria-label="Rudder left">↰</button>
-          <button id="rudder-right" aria-label="Rudder right">↱</button>
+          <button id="rudder-left" aria-label="Rudder left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 L7 12 L15 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="rudder-right" aria-label="Rudder right">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 L17 12 L9 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
         </div>
 
         <button id="brake-btn" aria-label="Brakes">BRK</button>
@@ -113,7 +117,7 @@
                 <li><span class="kbd">W</span><span class="kbd">S</span><span class="desc">Pitch (climb / dive)</span></li>
                 <li><span class="kbd">A</span><span class="kbd">D</span><span class="desc">Roll</span></li>
                 <li><span class="kbd">Q</span><span class="kbd">E</span><span class="desc">Rudder</span></li>
-                <li><span class="kbd">⇧</span><span class="kbd">Ctrl</span><span class="desc">Throttle</span></li>
+                <li><span class="kbd wide">Shift</span><span class="kbd">Ctrl</span><span class="desc">Throttle</span></li>
                 <li><span class="kbd">F</span><span class="desc">Flaps</span></li>
                 <li><span class="kbd">Space</span><span class="desc">Brakes</span></li>
               </ul>
@@ -241,7 +245,7 @@
                 <li><span class="kbd">W</span><span class="kbd">S</span><span class="desc">Pitch up / down</span></li>
                 <li><span class="kbd">A</span><span class="kbd">D</span><span class="desc">Roll left / right</span></li>
                 <li><span class="kbd">Q</span><span class="kbd">E</span><span class="desc">Rudder</span></li>
-                <li><span class="kbd">⇧</span><span class="kbd">Ctrl</span><span class="desc">Throttle up / down</span></li>
+                <li><span class="kbd wide">Shift</span><span class="kbd">Ctrl</span><span class="desc">Throttle up / down</span></li>
                 <li><span class="kbd">F</span><span class="desc">Cycle flaps</span></li>
                 <li><span class="kbd">Space</span><span class="desc">Wheel brakes</span></li>
                 <li><span class="kbd">C</span><span class="desc">Camera</span></li>
@@ -254,7 +258,7 @@
               <ul class="keylist keylist-wide">
                 <li><span class="kbd wide">Stick</span><span class="desc">Drag up / down to pitch, left / right to roll</span></li>
                 <li><span class="kbd wide">THR</span><span class="desc">Slide the lever for power</span></li>
-                <li><span class="kbd wide">↰ ↱</span><span class="desc">Rudder (steering on the ground)</span></li>
+                <li><span class="kbd wide">‹ ›</span><span class="desc">Rudder (steering on the ground)</span></li>
                 <li><span class="kbd wide">BRK</span><span class="desc">Hold for brakes</span></li>
               </ul>
               <h3>Flying it</h3>

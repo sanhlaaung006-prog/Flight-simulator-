@@ -11,11 +11,17 @@ export class CameraRig {
     this.target = new THREE.Vector3();
     this.orbitAngle = 0;
     this.shake = 0;
+    this._snap = false;
     this._pos = new THREE.Vector3();
     this._look = new THREE.Vector3();
     this._quat = new THREE.Quaternion();
     this._fwd = new THREE.Vector3();
     this._up = new THREE.Vector3();
+  }
+
+  /** Jump straight to the current mode's framing (no fly-through). */
+  snap() {
+    this._snap = true;
   }
 
   get mode() {
@@ -56,10 +62,10 @@ export class CameraRig {
     const speedFactor = clamp(flight.airspeed / 90, 0, 1);
 
     if (mode === 'cockpit') {
-      // Just above the canopy, looking over the cowling.
+      // Nose cam: an unobstructed forward view from the pilot's eye position.
       this._pos
         .copy(flight.position)
-        .add(new THREE.Vector3(0, 1.3, -1.05).applyQuaternion(this._quat));
+        .add(new THREE.Vector3(0, 1.05, -2.1).applyQuaternion(this._quat));
       this.position.lerp(this._pos, Math.min(1, dt * 26));
       this.target
         .copy(this.position)
@@ -68,7 +74,7 @@ export class CameraRig {
       this.camera.position.copy(this.position);
       this.camera.up.copy(this._up);
       this.camera.lookAt(this.target);
-      this.camera.fov = mix(this.camera.fov, 68 + speedFactor * 6, Math.min(1, dt * 3));
+      this.camera.fov = mix(this.camera.fov, 62 + speedFactor * 6, Math.min(1, dt * 3));
     } else if (mode === 'wing') {
       // A fixed point on the wing, looking forward past the nose.
       this._pos
@@ -85,8 +91,8 @@ export class CameraRig {
       this.camera.fov = mix(this.camera.fov, 62, Math.min(1, dt * 3));
     } else {
       // Chase: sit behind and above, lagging the airframe a little.
-      const back = 13.5 + speedFactor * 2.5;
-      const height = 3.4 + speedFactor * 0.6;
+      const back = 25 + speedFactor * 6;
+      const height = 6.2 + speedFactor * 1.4;
       this._pos.copy(flight.position).add(
         new THREE.Vector3(0, height, back).applyQuaternion(this._quat)
       );
@@ -94,19 +100,21 @@ export class CameraRig {
       const groundClearance = flight.position.y - 400;
       if (this._pos.y < groundClearance) this._pos.y = groundClearance;
 
-      const k = 1 - Math.exp(-dt * 5.5);
+      const k = this._snap ? 1 : 1 - Math.exp(-dt * 5.5);
       this.position.lerp(this._pos, k);
 
       this.target
         .copy(flight.position)
-        .addScaledVector(this._fwd, 18)
-        .add(new THREE.Vector3(0, 1.6, 0).applyQuaternion(this._quat));
+        .addScaledVector(this._fwd, 26)
+        .add(new THREE.Vector3(0, 1.4, 0).applyQuaternion(this._quat));
 
       this.camera.position.copy(this.position);
       this.camera.up.set(0, 1, 0);
       this.camera.lookAt(this.target);
-      this.camera.fov = mix(this.camera.fov, 58 + speedFactor * 10, Math.min(1, dt * 3));
+      this.camera.fov = mix(this.camera.fov, 55 + speedFactor * 8, this._snap ? 1 : Math.min(1, dt * 3));
     }
+
+    this._snap = false;
 
     // Stall / touchdown shake.
     if (this.shake > 0.001) {
