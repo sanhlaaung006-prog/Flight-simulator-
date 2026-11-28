@@ -22,7 +22,7 @@ const CD0 = 0.033;
 const INDUCED_K = 0.045;
 const GEAR_DRAG = 0.012;
 const SIDE_FORCE = 0.9;
-const WHEEL_HEIGHT = 1.34;
+const WHEEL_HEIGHT = 1.47;
 
 const TAU_PITCH = 0.22;
 const TAU_ROLL = 0.13;

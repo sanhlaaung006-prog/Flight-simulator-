@@ -56,11 +56,15 @@ export class CameraRig {
     const speedFactor = clamp(flight.airspeed / 90, 0, 1);
 
     if (mode === 'cockpit') {
+      // Just above the canopy, looking over the cowling.
       this._pos
         .copy(flight.position)
-        .add(new THREE.Vector3(0, 0.92, -0.35).applyQuaternion(this._quat));
+        .add(new THREE.Vector3(0, 1.3, -1.05).applyQuaternion(this._quat));
       this.position.lerp(this._pos, Math.min(1, dt * 26));
-      this.target.copy(this.position).add(this._fwd.clone().multiplyScalar(40)).addScaledVector(this._up, 1.2);
+      this.target
+        .copy(this.position)
+        .addScaledVector(this._fwd, 40)
+        .addScaledVector(this._up, 0.6);
       this.camera.position.copy(this.position);
       this.camera.up.copy(this._up);
       this.camera.lookAt(this.target);

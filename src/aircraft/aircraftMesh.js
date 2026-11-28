@@ -232,7 +232,7 @@ export function createAircraft() {
   body.add(rudder);
 
   // --- Landing gear ---
-  gearLeg(body, 0, -2.85, 0.95, 0.26);
+  gearLeg(body, 0, -2.85, 1.21, 0.26);
   gearLeg(body, 1.28, 0.55, 1.15, 0.32);
   gearLeg(body, -1.28, 0.55, 1.15, 0.32);
 
@@ -315,6 +315,7 @@ export function animateAircraft(model, flight, dt, viewMode) {
   parts.prop.rotation.z += dt * spin;
   parts.propDisc.material.opacity = Math.max(0, (flight.rpm - 0.25) * 0.5);
 
-  // Hide the airframe in the cockpit view so it does not block the camera.
-  parts.body.visible = viewMode !== 'cockpit';
+  // The airframe stays visible in every view — the cockpit camera sits just
+  // above the canopy so the cowling and propeller frame the horizon.
+  parts.body.visible = true;
 }
