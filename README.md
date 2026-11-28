@@ -70,6 +70,12 @@ and landing distances, the V-n envelope, and a comparison against a real Cessna 
 two bugs below were found — an unbounded service ceiling and brakes that stopped the aircraft in
 twelve metres.
 
+[`notebooks/kaggle_open_model_review.ipynb`](notebooks/kaggle_open_model_review.ipynb) is the
+other half: it loads a real open-weights coder (Qwen2.5-Coder, 4-bit, on a free Kaggle GPU), points
+it at `flightModel.js` with absolute line numbers in the margin, and writes a line-cited audit,
+JSDoc pass and test proposals as downloadable markdown. The model cannot execute anything, so the
+line numbers exist to make every claim checkable before it is believed.
+
 `src/aircraft/flightModel.js` is the interesting part. It is not a scripted arcade feel, and it is
 not a full 6-DOF blade-element model either — it sits in between, where the numbers that matter
 are real:
@@ -123,6 +129,8 @@ src/cameraRig.js           chase / cockpit / wing cameras with smoothing
 src/input/controls.js      keyboard + touch + wheel into one command object
 src/ui/hud.js              SVG instruments: ASI, attitude, altimeter, compass, VSI
 src/ui/menu.js             menu, settings (localStorage), results, help
+notebooks/                 flight-envelope analysis + a Kaggle notebook that runs an
+                           open-weights coding model over this source
 src/audio/audio.js         synthesised engine, wind, stall horn, touchdown, crash
 src/game/rings.js          gate course, crossing detection, guidance beam
 src/game/game.js           state machine and the frame loop
