@@ -4,6 +4,7 @@ import { surfaceHeight, RUNWAY_ELEVATION } from '../world/terrain.js';
 import { createAircraft, animateAircraft } from '../aircraft/aircraftMesh.js';
 import { FlightModel, WHEEL_HEIGHT } from '../aircraft/flightModel.js';
 import { getAircraft, analyse, DEFAULT_AIRCRAFT } from '../aircraft/specs.js';
+import { applyAirStyle } from '../render/airStyles.js';
 import { CameraRig } from '../cameraRig.js';
 import { HUD, KT, FT, FPM } from '../ui/hud.js';
 import { AudioEngine } from '../audio/audio.js';
@@ -140,6 +141,8 @@ export class Game {
     this.markAircraftChips();
     this.refreshAircraftCopy();
 
+    this.applyAirStyle();
+
     this.rings = new RingCourse(this.scene);
     this.rings.setVisible(false);
 
@@ -196,9 +199,19 @@ export class Game {
     if (this.shadowGroup && this.aircraft.shadow) this.shadowGroup.add(this.aircraft.shadow);
 
     this.hud.setAircraft(spec);
+    this.applyAirStyle();
     this.flight.reset('runway');
     this.aircraft.group.position.copy(this.flight.position);
     this.aircraft.group.quaternion.copy(this.flight.quaternion);
+  }
+
+  /** Re-skin the current airframe for the chosen look (Realistic / Ink / Holo). */
+  applyAirStyle() {
+    if (!this.aircraft) return;
+    applyAirStyle(this.aircraft, this.settings.airStyle || 'realistic', {
+      renderer: this.renderer,
+      scene: this.scene,
+    });
   }
 
   selectAircraft(id) {
@@ -405,6 +418,7 @@ export class Game {
       );
       this.onResize();
     }
+    if (key === 'airStyle') this.applyAirStyle();
     if (key === 'touch') this.updateTouchVisibility();
     if (key === 'sensitivity') this.controls.settings = this.settings;
   }

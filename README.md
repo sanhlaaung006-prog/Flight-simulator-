@@ -27,8 +27,10 @@ npm run build    # production bundle in dist/
 | **Nose cam** — pilot's-eye view | **Mobile** — thumb stick, throttle lever, rudder, brakes |
 | ![Su-30SME](screenshots/08-su30.png) | ![Fleet picker](screenshots/09-fleet.png) |
 | **Su-30SME** — 546 kt, cans lit, 800 kt ASI and a 60,000 ft altimeter | **Fleet** — pick an airframe before you pick a mode |
-| ![MiG-29 on mobile](screenshots/10-mig29-mobile.png) | |
-| **MiG-29 on a phone** — same HUD, rescaled instruments | |
+| ![MiG-29 on mobile](screenshots/10-mig29-mobile.png) | ![Su-30 realism](screenshots/11-style-realistic.png) |
+| **MiG-29 on a phone** — same HUD, rescaled instruments | **Realistic** — the default aircraft look |
+| ![Ink](screenshots/12-style-ink.png) | ![Hologram](screenshots/13-style-holo.png) |
+| **Ink** — cel bands and ink outlines | **Hologram** — dark hull, glowing edges |
 
 Captured in headless Chromium with SwiftShader (software WebGL), so antialiasing and
 frame timing are worse than on real hardware.
@@ -97,10 +99,41 @@ airframes modelled here — inventing a bomber type would have been fiction. If 
 *feel*, the next honest step is stores: iron bombs and rocket pods on the Su-30/Yak-130 with a
 CCIP-style sight, not a new aircraft.
 
+Each jet airframe is lofted rather than assembled from boxes: the fuselage is swept
+superellipse rings with a drooped nose and flat underside, wings and tails are real
+airfoil sections lofted station by station, and the canopy is its own shell. Dimensions
+come from the three-view (Su-30SME: 21.9 m long, 14.7 m span, 7.5 m root chord, 42° of
+leading-edge sweep). It is a stylised model, not a faithful replica — see the note below.
+
 Jets get an afterburner plume above ~85 % throttle, no propeller, and an instrument cluster scaled
 to the airframe (an 800 kt ASI, a 60,000 ft altimeter, a ±20,000 ft/min VSI). The chase camera
 stays where it is so a fighter fills more of the frame; the nose and wing cameras scale with the
 airframe so the eye sits behind the canopy rather than inside the radome.
+
+### Aircraft look
+
+Settings → **Aircraft look** shades the airframe three ways without changing how it
+flies. Only the aircraft is affected; the world, the HUD and the physics stay put.
+
+| Setting | What it does |
+| --- | --- |
+| **Realistic** | The PBR palette the airframes ship with, plus a generated sky environment so metal and canopy reflect something. Default. |
+| **Ink** | A cel shader (two bands, own shader — not `MeshToonMaterial`, which clips to white under the game's sun) over the same colours, with inverted-hull ink outlines. |
+| **Holo** | Dark metallic hull, glowing edge lines on every static surface, lit nozzles, cyan plumes. |
+
+Switching is live, in flight or from the pause menu, and persists in settings. Outlines
+and glow lines are baked relative to the airframe, so they move with it; parts that move
+themselves (propeller, control surfaces) keep their materials but get no baked overlay.
+
+The three looks were compared side by side before any of this went in — that harness is
+still in `preview/` (`preview/graphics.html`) and is independent of the game.
+
+**On model fidelity.** This is a stylised airframe, not a faithful Flanker: no landing
+gear, no stores, no panel-level surface detail. Importing a real model was investigated
+and is not possible from this environment — no CC-licensed Su-30/MiG-29 glTF exists in
+reachable sources (GitHub code search returns zero results for `extension:glb su27` and
+`extension:gltf mig-29`; the only hits are sci-fi fighters with unclear provenance).
+Fidelity beyond this means authoring a proper model, not scraping one.
 
 ---
 
@@ -167,7 +200,10 @@ src/world/terrain.js       height field, normals, colours, runway geometry const
 src/world/world.js         sky dome, terrain mesh, water, aerodrome, forest, clouds
 src/aircraft/specs.js      the four airframes: mass, wing, thrust, flaps, gauges + analyse()
 src/aircraft/flightModel.js aerodynamics, rotation, ground contact, crash detection
-src/aircraft/aircraftMesh.js low-poly airframes + animated control surfaces
+src/aircraft/aircraftMesh.js trainer airframe + animated control surfaces, dispatcher
+src/aircraft/airframe.js   lofted jet airframes: fuselage rings, airfoil sections, canopy
+src/render/airStyles.js    realistic / ink / hologram shading for any aircraft
+preview/                   graphics comparison harness (not imported by the game)
 src/cameraRig.js           chase / cockpit / wing cameras with smoothing
 src/input/controls.js      keyboard + touch + wheel into one command object
 src/ui/hud.js              SVG instruments: ASI, attitude, altimeter, compass, VSI
@@ -181,7 +217,8 @@ src/game/game.js           state machine and the frame loop
 
 ## Notes
 
-- Settings persist in `localStorage` under `skyward.settings.v1`; the best course time under
+- Settings (including the aircraft look) persist in `localStorage` under
+  `skyward.settings.v1`; the best course time under
   `skyward.bestRingTime`.
 - Graphics quality only changes render resolution — geometry is fixed at load.
 - All four airframes take off inside the 1,300 m runway (ground roll 345 m for the trainer,

@@ -1,5 +1,9 @@
 # Graphics comparison — preview only
 
+> **Status:** all three looks now ship in the game under Settings → *Aircraft look*
+> (see `src/render/airStyles.js`). This folder stays as the side-by-side comparison
+> harness and as the place to try a look before wiring it up.
+
 Three candidate looks for the aircraft, rendered on a rebuilt airframe. **Nothing in
 `src/` or `index.html` was modified for this**: the preview imports nothing from the
 game and the game imports nothing from the preview. Delete this folder and the

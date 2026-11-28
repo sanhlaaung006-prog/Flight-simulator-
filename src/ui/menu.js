@@ -5,6 +5,7 @@ export const STORAGE_KEY = 'skyward.settings.v1';
 export function loadSettings() {
   const defaults = {
     aircraft: 'c172',
+    airStyle: 'realistic',
     quality: 'high',
     touch: 'auto',
     invertPitch: false,

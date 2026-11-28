@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildAirframe } from './airframe.js';
 
 const WHITE = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.45, metalness: 0.15 });
 const BLUE = new THREE.MeshStandardMaterial({ color: 0x1c4c8f, roughness: 0.4, metalness: 0.25 });
@@ -319,10 +320,12 @@ export function animateAircraft(model, flight, dt, viewMode) {
 
   // Jets light the cans above about 85% throttle; props never have them.
   if (parts.afterburners) {
+    // Light the cans, but keep them translucent: an opaque cone seen from
+    // behind reads as two white blades, not heat.
     const heat = Math.max(0, (flight.throttle - 0.85) / 0.15);
     for (const burn of parts.afterburners) {
-      burn.material.opacity = heat * (0.55 + Math.random() * 0.25);
-      burn.scale.z = 0.6 + heat * 0.9;
+      burn.material.opacity = heat * (0.16 + Math.random() * 0.10);
+      burn.scale.z = 0.5 + heat * 0.7;
     }
   }
 
@@ -662,5 +665,5 @@ function createJet(spec) {
 
 /** Trainer or jet, chosen by the aircraft spec. */
 export function createAircraft(spec = null) {
-  return spec && spec.engine === 'jet' ? createJet(spec) : createTrainer();
+  return spec && spec.engine === 'jet' ? buildAirframe(spec) : createTrainer();
 }
