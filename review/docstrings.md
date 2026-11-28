@@ -1,12 +1,12 @@
-        # model review: docstrings
+# model review: docstrings
 
-        `Qwen/Qwen2.5-Coder-1.5B-Instruct` on GitHub Actions 1000000072, CPU, no GPU.
+`Qwen/Qwen2.5-Coder-1.5B-Instruct` on GitHub Actions 1000000077, CPU, no GPU.
 
-        Source: `noise.js` (1261 prompt tokens, 768 output cap)
+Source: `noise.js` — 1261 prompt tokens, 768 output cap.
 
-        ---
+---
 
-        ```javascript
+```javascript
 /**
  * Determines deterministic value-noise + fBm helpers.
  * Small, dependency-free, and fast enough to sample thousands of times per

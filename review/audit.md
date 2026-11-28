@@ -1,12 +1,12 @@
-        # model review: audit
+# model review: audit
 
-        `Qwen/Qwen2.5-Coder-1.5B-Instruct` on GitHub Actions 1000000072, CPU, no GPU.
+`Qwen/Qwen2.5-Coder-1.5B-Instruct` on GitHub Actions 1000000076, CPU, no GPU.
 
-        Source: `flightModel.js` (6826 prompt tokens, 768 output cap)
+Source: `flightModel.js` — 6826 prompt tokens, 768 output cap.
 
-        ---
+---
 
-        ### Defects Found in the Physics, Maths, or JavaScript Code
+### Defects Found in the Physics, Maths, or JavaScript Code
 
 #### Line 200:
 **Offending Line:** `const cl = cl0 + CL_ALPHA * a;`
