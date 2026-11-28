@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+.DS_Store
+*.log
+npm-debug.log*
+.arena/
+coverage/

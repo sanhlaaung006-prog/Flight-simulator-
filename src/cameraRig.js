@@ -1,0 +1,122 @@
+import * as THREE from 'three';
+import { clamp, mix } from './core/noise.js';
+
+const MODES = ['chase', 'cockpit', 'wing'];
+
+export class CameraRig {
+  constructor(camera) {
+    this.camera = camera;
+    this.modeIndex = 0;
+    this.position = new THREE.Vector3(0, 100, 20);
+    this.target = new THREE.Vector3();
+    this.orbitAngle = 0;
+    this.shake = 0;
+    this._pos = new THREE.Vector3();
+    this._look = new THREE.Vector3();
+    this._quat = new THREE.Quaternion();
+    this._fwd = new THREE.Vector3();
+    this._up = new THREE.Vector3();
+  }
+
+  get mode() {
+    return MODES[this.modeIndex];
+  }
+
+  cycle() {
+    this.modeIndex = (this.modeIndex + 1) % MODES.length;
+    return this.mode;
+  }
+
+  setMode(mode) {
+    const i = MODES.indexOf(mode);
+    if (i >= 0) this.modeIndex = i;
+  }
+
+  /** Cinematic orbit used behind the main menu. */
+  updateMenu(dt, focus = new THREE.Vector3(0, 200, 0), distance = 620) {
+    this.orbitAngle += dt * 0.06;
+    const height = focus.y + 150 + Math.sin(this.orbitAngle * 0.7) * 45;
+    this._pos.set(
+      focus.x + Math.cos(this.orbitAngle) * distance,
+      height,
+      focus.z + Math.sin(this.orbitAngle) * distance
+    );
+    this.camera.position.copy(this._pos);
+    this.camera.lookAt(focus);
+    this.camera.fov = mix(this.camera.fov, 55, Math.min(1, dt * 2));
+    this.camera.updateProjectionMatrix();
+  }
+
+  update(dt, flight) {
+    const mode = this.mode;
+    this._quat.copy(flight.quaternion);
+    this._fwd.set(0, 0, -1).applyQuaternion(this._quat);
+    this._up.set(0, 1, 0).applyQuaternion(this._quat);
+
+    const speedFactor = clamp(flight.airspeed / 90, 0, 1);
+
+    if (mode === 'cockpit') {
+      this._pos
+        .copy(flight.position)
+        .add(new THREE.Vector3(0, 0.92, -0.35).applyQuaternion(this._quat));
+      this.position.lerp(this._pos, Math.min(1, dt * 26));
+      this.target.copy(this.position).add(this._fwd.clone().multiplyScalar(40)).addScaledVector(this._up, 1.2);
+      this.camera.position.copy(this.position);
+      this.camera.up.copy(this._up);
+      this.camera.lookAt(this.target);
+      this.camera.fov = mix(this.camera.fov, 68 + speedFactor * 6, Math.min(1, dt * 3));
+    } else if (mode === 'wing') {
+      // A fixed point on the wing, looking forward past the nose.
+      this._pos
+        .copy(flight.position)
+        .add(new THREE.Vector3(4.6, 1.5, 1.8).applyQuaternion(this._quat));
+      this.position.lerp(this._pos, Math.min(1, dt * 18));
+      this.target
+        .copy(flight.position)
+        .addScaledVector(this._fwd, 26)
+        .add(new THREE.Vector3(0, 0.6, 0).applyQuaternion(this._quat));
+      this.camera.position.copy(this.position);
+      this.camera.up.copy(this._up);
+      this.camera.lookAt(this.target);
+      this.camera.fov = mix(this.camera.fov, 62, Math.min(1, dt * 3));
+    } else {
+      // Chase: sit behind and above, lagging the airframe a little.
+      const back = 13.5 + speedFactor * 2.5;
+      const height = 3.4 + speedFactor * 0.6;
+      this._pos.copy(flight.position).add(
+        new THREE.Vector3(0, height, back).applyQuaternion(this._quat)
+      );
+      // Keep the camera above the ground.
+      const groundClearance = flight.position.y - 400;
+      if (this._pos.y < groundClearance) this._pos.y = groundClearance;
+
+      const k = 1 - Math.exp(-dt * 5.5);
+      this.position.lerp(this._pos, k);
+
+      this.target
+        .copy(flight.position)
+        .addScaledVector(this._fwd, 18)
+        .add(new THREE.Vector3(0, 1.6, 0).applyQuaternion(this._quat));
+
+      this.camera.position.copy(this.position);
+      this.camera.up.set(0, 1, 0);
+      this.camera.lookAt(this.target);
+      this.camera.fov = mix(this.camera.fov, 58 + speedFactor * 10, Math.min(1, dt * 3));
+    }
+
+    // Stall / touchdown shake.
+    if (this.shake > 0.001) {
+      const s = this.shake;
+      this.camera.position.x += (Math.random() - 0.5) * s;
+      this.camera.position.y += (Math.random() - 0.5) * s;
+      this.camera.position.z += (Math.random() - 0.5) * s;
+      this.shake *= 0.92;
+    }
+
+    this.camera.updateProjectionMatrix();
+  }
+
+  addShake(amount) {
+    this.shake = Math.min(1.6, this.shake + amount);
+  }
+}

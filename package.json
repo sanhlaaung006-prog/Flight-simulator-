@@ -1,0 +1,18 @@
+{
+  "name": "flight-simulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A browser-based semi-realistic flight simulator built with Three.js",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

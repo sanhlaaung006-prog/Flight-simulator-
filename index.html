@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070d18" />
+    <meta name="description" content="Skyward — a semi-realistic browser flight simulator with procedural terrain, a real flight model and touch controls." />
+    <title>Skyward — Flight Simulator</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene"></canvas>
+
+      <!-- Flight instruments (populated by js) -->
+      <div id="hud" class="hidden"></div>
+
+      <!-- Thumb controls -->
+      <div id="touch-ui" class="hidden">
+        <div class="touch-top">
+          <button class="touch-btn" data-action="pause" aria-label="Pause">❚❚</button>
+          <button class="touch-btn" data-action="camera" aria-label="Change camera">VIEW</button>
+          <button class="touch-btn" data-action="flaps" aria-label="Flaps">FLAP</button>
+        </div>
+
+        <div id="stick-base" aria-label="Control stick">
+          <div class="stick-ring"></div>
+          <div class="stick-cross"></div>
+          <div id="stick-knob"></div>
+        </div>
+
+        <div id="throttle-wrap">
+          <div id="throttle-track">
+            <div class="track-rail"></div>
+            <div id="throttle-knob"></div>
+            <span class="track-label">THR</span>
+          </div>
+        </div>
+
+        <div id="rudder-pad">
+          <button id="rudder-left" aria-label="Rudder left">↰</button>
+          <button id="rudder-right" aria-label="Rudder right">↱</button>
+        </div>
+
+        <button id="brake-btn" aria-label="Brakes">BRK</button>
+      </div>
+
+      <!-- Loading -->
+      <div id="loading" class="overlay loading-overlay">
+        <div class="loader">
+          <div class="loader-mark">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M32 4 L38 26 L60 32 L38 38 L32 60 L26 38 L4 32 L26 26 Z" fill="currentColor" opacity="0.9" />
+            </svg>
+          </div>
+          <div class="loader-title">Skyward</div>
+          <div class="loader-bar"><div id="loader-fill"></div></div>
+          <div id="loader-status">Building terrain…</div>
+        </div>
+      </div>
+
+      <!-- Main menu -->
+      <div id="menu" class="overlay menu-overlay hidden">
+        <div class="menu-grid">
+          <div class="menu-main">
+            <div class="brand">
+              <div class="brand-mark">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <path d="M32 4 L38 26 L60 32 L38 38 L32 60 L26 38 L4 32 L26 26 Z" fill="currentColor" />
+                </svg>
+              </div>
+              <div>
+                <h1>SKYWARD</h1>
+                <p class="brand-sub">Semi-realistic flight simulator</p>
+              </div>
+            </div>
+
+            <p class="menu-blurb">
+              A 1,043&nbsp;kg light aircraft, a 9&nbsp;km stretch of procedural coast and mountain,
+              and a flight model that cares about angle of attack. Take off, fly the course, and
+              put it back down in one piece.
+            </p>
+
+            <div class="menu-actions">
+              <button id="btn-free" class="btn btn-primary">
+                <span class="btn-title">Free flight</span>
+                <span class="btn-desc">Take off and explore at your own pace</span>
+              </button>
+              <button id="btn-rings" class="btn">
+                <span class="btn-title">Ring course</span>
+                <span class="btn-desc">Eight gates, one aerodrome landing</span>
+              </button>
+              <div class="btn-row">
+                <button id="btn-help" class="btn btn-ghost">How to fly</button>
+                <button id="btn-settings" class="btn btn-ghost">Settings</button>
+              </div>
+            </div>
+
+            <div class="menu-foot">
+              <span id="best-time">No course recorded yet</span>
+              <span class="dot">•</span>
+              <span>v0.1</span>
+            </div>
+          </div>
+
+          <aside class="menu-side">
+            <div class="panel">
+              <div class="panel-title">Quick controls</div>
+              <ul class="keylist">
+                <li><span class="kbd">W</span><span class="kbd">S</span><span class="desc">Pitch (climb / dive)</span></li>
+                <li><span class="kbd">A</span><span class="kbd">D</span><span class="desc">Roll</span></li>
+                <li><span class="kbd">Q</span><span class="kbd">E</span><span class="desc">Rudder</span></li>
+                <li><span class="kbd">⇧</span><span class="kbd">Ctrl</span><span class="desc">Throttle</span></li>
+                <li><span class="kbd">F</span><span class="desc">Flaps</span></li>
+                <li><span class="kbd">Space</span><span class="desc">Brakes</span></li>
+              </ul>
+              <p class="panel-note">On a phone? A thumb stick and throttle appear automatically.</p>
+            </div>
+
+            <div class="panel panel-quiet">
+              <div class="panel-title">Field report</div>
+              <p class="atc">
+                <span class="atc-tag">ATIS</span>
+                Runway 18, wind light and variable. Terrain to the north rises to 1,300&nbsp;m.
+                Watch your angle of attack on climb-out — she stalls around 50&nbsp;knots.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Pause -->
+      <div id="pause" class="overlay centered hidden">
+        <div class="dialog">
+          <h2>Paused</h2>
+          <div class="dialog-actions">
+            <button id="btn-resume" class="btn btn-primary">Resume</button>
+            <button id="btn-restart" class="btn">Restart flight</button>
+            <button id="btn-pause-settings" class="btn btn-ghost">Settings</button>
+            <button id="btn-menu" class="btn btn-ghost">Main menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div id="result" class="overlay centered hidden">
+        <div class="dialog result-dialog">
+          <div class="result-badge" id="result-badge"></div>
+          <h2 id="result-title">Landed</h2>
+          <p id="result-sub" class="result-sub"></p>
+          <div class="result-stats" id="result-stats"></div>
+          <div class="dialog-actions">
+            <button id="btn-again" class="btn btn-primary">Fly again</button>
+            <button id="btn-result-menu" class="btn btn-ghost">Main menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Settings -->
+      <div id="settings" class="overlay centered hidden">
+        <div class="dialog settings-dialog">
+          <h2>Settings</h2>
+          <div class="setting">
+            <div class="setting-copy">
+              <div class="setting-name">Graphics</div>
+              <div class="setting-hint">Render resolution — lower is smoother on older phones.</div>
+            </div>
+            <div class="segmented" data-setting="quality">
+              <button data-value="high">High</button>
+              <button data-value="low">Low</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-copy">
+              <div class="setting-name">Touch controls</div>
+              <div class="setting-hint">On-screen stick and throttle.</div>
+            </div>
+            <div class="segmented" data-setting="touch">
+              <button data-value="auto">Auto</button>
+              <button data-value="on">On</button>
+              <button data-value="off">Off</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-copy">
+              <div class="setting-name">Invert pitch</div>
+              <div class="setting-hint">Up key pitches the nose down.</div>
+            </div>
+            <div class="segmented" data-setting="invertPitch">
+              <button data-value="off">Off</button>
+              <button data-value="on">On</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-copy">
+              <div class="setting-name">Wind &amp; turbulence</div>
+              <div class="setting-hint">Light gusts make it feel alive.</div>
+            </div>
+            <div class="segmented" data-setting="wind">
+              <button data-value="on">On</button>
+              <button data-value="off">Off</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-copy">
+              <div class="setting-name">Sound</div>
+              <div class="setting-hint">Synthesised engine and wind.</div>
+            </div>
+            <div class="segmented" data-setting="sound">
+              <button data-value="on">On</button>
+              <button data-value="off">Off</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div class="setting-copy">
+              <div class="setting-name">Control sensitivity</div>
+              <div class="setting-hint">Higher is twitchier.</div>
+            </div>
+            <div class="slider-row">
+              <input id="sensitivity" type="range" min="0.5" max="1.6" step="0.05" />
+              <span id="sensitivity-value">1.0</span>
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button id="btn-settings-close" class="btn btn-primary">Done</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Help -->
+      <div id="help" class="overlay centered hidden">
+        <div class="dialog help-dialog">
+          <h2>How to fly</h2>
+          <div class="help-cols">
+            <div>
+              <h3>Keyboard</h3>
+              <ul class="keylist keylist-wide">
+                <li><span class="kbd">W</span><span class="kbd">S</span><span class="desc">Pitch up / down</span></li>
+                <li><span class="kbd">A</span><span class="kbd">D</span><span class="desc">Roll left / right</span></li>
+                <li><span class="kbd">Q</span><span class="kbd">E</span><span class="desc">Rudder</span></li>
+                <li><span class="kbd">⇧</span><span class="kbd">Ctrl</span><span class="desc">Throttle up / down</span></li>
+                <li><span class="kbd">F</span><span class="desc">Cycle flaps</span></li>
+                <li><span class="kbd">Space</span><span class="desc">Wheel brakes</span></li>
+                <li><span class="kbd">C</span><span class="desc">Camera</span></li>
+                <li><span class="kbd">P</span><span class="desc">Pause</span></li>
+                <li><span class="kbd">R</span><span class="desc">Restart</span></li>
+              </ul>
+            </div>
+            <div>
+              <h3>Touch</h3>
+              <ul class="keylist keylist-wide">
+                <li><span class="kbd wide">Stick</span><span class="desc">Drag up / down to pitch, left / right to roll</span></li>
+                <li><span class="kbd wide">THR</span><span class="desc">Slide the lever for power</span></li>
+                <li><span class="kbd wide">↰ ↱</span><span class="desc">Rudder (steering on the ground)</span></li>
+                <li><span class="kbd wide">BRK</span><span class="desc">Hold for brakes</span></li>
+              </ul>
+              <h3>Flying it</h3>
+              <p class="help-text">
+                Full throttle, ease back at 55&nbsp;knots. Keep the airspeed above 50&nbsp;knots on
+                climb-out. To land, throttle back and hold 65&nbsp;knots with 20° of flap, then
+                settle onto the runway at less than 500&nbsp;ft/min.
+              </p>
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button id="btn-help-close" class="btn btn-primary">Got it</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fatal" class="overlay centered hidden">
+        <div class="dialog">
+          <h2>WebGL unavailable</h2>
+          <p class="result-sub">This simulator needs a browser with WebGL enabled.</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
