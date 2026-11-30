@@ -3,6 +3,7 @@ import { Engine } from './core/Engine.js';
 import { SceneManager } from './core/SceneManager.js';
 import { PhysicsBridge } from './physics/PhysicsBridge.js';
 import { TouchControls } from './ui/TouchControls.js';
+import { MYANMAR_WEAPONS } from './data/myanmarWeapons.js';
 
 // Pre-allocated state objects (zero GC in requestAnimationFrame)
 const _vehiclePos = new THREE.Vector3(0, 2, 0);
@@ -80,6 +81,34 @@ async function bootstrap() {
       await sceneManager.loadGLBFromFile(file);
       modal.classList.remove('open');
     }
+  });
+
+  // Populate 30 Myanmar Weapons Armory
+  const weaponSelect = document.getElementById('opt-weapon');
+  for (const w of MYANMAR_WEAPONS) {
+    const opt = document.createElement('option');
+    opt.value = w.id;
+    opt.textContent = `${w.name} (${w.caliber})`;
+    weaponSelect.appendChild(opt);
+  }
+  weaponSelect.addEventListener('change', (e) => {
+    const w = MYANMAR_WEAPONS.find((item) => item.id === e.target.value);
+    if (w) {
+      sceneManager.showWeaponPreview(w);
+      modal.classList.remove('open');
+    } else {
+      sceneManager.createPlaceholderVehicle(document.getElementById('opt-vehicle').value);
+    }
+  });
+
+  // In-app 3D Angle PNG Capture
+  document.getElementById('btn-capture').addEventListener('click', () => {
+    engine.renderer.render(engine.scene, engine.camera);
+    const dataUrl = engine.renderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `flight-sim-3d-${Date.now()}.png`;
+    a.click();
   });
 }
 

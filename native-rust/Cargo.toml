@@ -1,0 +1,20 @@
+[package]
+name = "flight_sim_native"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wgpu = "22.1"
+winit = "0.30"
+rapier3d = "0.22"
+glam = "0.29"
+bytemuck = { version = "1.18", features = ["derive"] }
+pollster = "0.3"
+log = "0.4"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.14"
+winit = { version = "0.30", features = ["android-native-activity"] }

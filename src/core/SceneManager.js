@@ -201,6 +201,37 @@ export class SceneManager {
     this.vehicleGroup.add(this.currentModel);
   }
 
+  showWeaponPreview(weapon) {
+    this._disposeCurrentModel();
+
+    const group = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      color: weapon.color,
+      roughness: 0.45,
+      metalness: 0.7
+    });
+
+    const receiver = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.18, weapon.length * 1.4),
+      mat
+    );
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.03, weapon.length * 1.1, 8),
+      mat
+    );
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.04, -weapon.length * 0.9);
+
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.12), mat);
+    mag.position.set(0, -0.18, -0.1);
+    mag.rotation.x = 0.2;
+
+    group.add(receiver, barrel, mag);
+    group.scale.setScalar(2.2);
+    this.currentModel = group;
+    this.vehicleGroup.add(this.currentModel);
+  }
+
   async loadGLBFromFile(file) {
     const url = URL.createObjectURL(file);
     try {
