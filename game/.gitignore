@@ -1,0 +1,8 @@
+/out/
+/android/app/src/main/jniLibs/
+/android/.gradle/
+/android/app/build/
+/android/build/
+/android/local.properties
+/android/.idea/
+/android/gradle/wrapper/gradle-wrapper.jar

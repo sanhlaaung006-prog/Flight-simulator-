@@ -1,0 +1,22 @@
+[package]
+name = "junglefps"
+version = "0.1.0"
+edition = "2021"
+description = "Emerald Basin - first-person rural jungle survival shooter prototype (zero external dependencies)"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "junglefps"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "junglefps"
+path = "src/main.rs"
+
+[profile.release]
+debug = true
+opt-level = 3
+
+# Only fetched on the Android target — the desktop build stays 100% std.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
