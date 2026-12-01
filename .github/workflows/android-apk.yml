@@ -1,0 +1,123 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "game/**"
+      - "bevy-app/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    paths:
+      - "game/**"
+      - "bevy-app/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: cargo check + test (desktop target)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: cargo check
+        run: cargo check --all-targets --verbose
+
+      - name: cargo clippy
+        run: cargo clippy --all-targets -- -W clippy::all
+
+      - name: cargo test
+        run: cargo test --verbose
+
+  bevy:
+    name: cargo check (Bevy app, official stable)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo registry + target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            bevy-app/target
+          key: bevy-app-${{ runner.os }}-${{ hashFiles('bevy-app/Cargo.toml') }}
+          restore-keys: bevy-app-${{ runner.os }}-
+
+      - name: cargo check (bevy-app workspace)
+        run: cargo check --workspace --all-targets
+
+      - name: cargo clippy (bevy-app workspace)
+        run: cargo clippy --workspace --all-targets -- -W clippy::all
+
+  apk:
+    name: Build debug APK (arm64-v8a, armeabi-v7a)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Install Rust with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Locate Android NDK
+        run: echo "ANDROID_NDK_HOME=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" >> "$GITHUB_ENV"
+
+      - name: Build native library (arm64-v8a, armeabi-v7a)
+        working-directory: game
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a \
+            -o android/app/src/main/jniLibs \
+            build --release
+          ls -la android/app/src/main/jniLibs/*/
+
+      - name: Build debug APK
+        working-directory: game/android
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: emerald-basin-debug-apk
+          path: game/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

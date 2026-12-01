@@ -1,0 +1,9 @@
+# Workspace root for the Bevy migration (P0, see game/docs/bevy-migration.md).
+# `game/` is deliberately NOT a member: it must stay a standalone std-only
+# package so the zero-dep mrustc capture build (`minicargo game/`) keeps working.
+# It is pulled into bevy-app as a path dependency, which means CI (official
+# stable cargo) compiles game/ with rustc as part of bevy-app's tree.
+[workspace]
+members = ["bevy-app"]
+exclude = ["game"]
+resolver = "2"

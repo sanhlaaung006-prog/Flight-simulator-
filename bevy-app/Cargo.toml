@@ -1,0 +1,22 @@
+# P0 scaffold for the Bevy war-game target. See game/docs/bevy-migration.md.
+# Versions: bevy 0.16 is the floor written at scaffold time; CI resolves the
+# lockfile, so bump `bevy` to the newest stable there if the first CI run
+# reports a version mismatch — the code below uses only stable APIs
+# (App, DefaultPlugins, Camera3d, DirectionalLight).
+[package]
+name = "bevy-app"
+version = "0.1.0"
+edition = "2021"
+description = "Emerald Basin - Myanmar rural-jungle war-game prototype (Bevy + wgpu, all-Rust)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[dependencies]
+junglefps = { path = "../game" }
+bevy = { version = "0.16", default-features = true }
